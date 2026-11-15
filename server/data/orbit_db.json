@@ -9,7 +9,7 @@
       "status": "ACTIVE",
       "created_at": "2026-11-15T07:08:08.639Z",
       "updated_at": "2026-11-15T08:27:11.476Z",
-      "wallet_balance_inr": 1500,
+      "wallet_balance_inr": 587,
       "installed_apps": [
         {
           "id": "app_zepto",
@@ -122,7 +122,7 @@
       "user_id": "usr_orbit_demo_01",
       "channel": "whatsapp",
       "external_thread_id": "+15550192834",
-      "last_interaction_at": "2026-11-15T08:47:42.500Z"
+      "last_interaction_at": "2026-11-15T08:49:03.149Z"
     },
     "conv_bcf26956": {
       "id": "conv_bcf26956",
@@ -4545,6 +4545,23 @@
         ]
       },
       "timestamp": "2026-11-15T08:47:42.500Z"
+    },
+    "msg_in_f060b9fe": {
+      "id": "msg_in_f060b9fe",
+      "conversation_id": "conv_orbit_demo_01",
+      "direction": "INBOUND",
+      "type": "TEXT",
+      "content": "approve",
+      "metadata": {},
+      "timestamp": "2026-11-15T08:49:03.147Z"
+    },
+    "msg_done_29edc35a": {
+      "id": "msg_done_29edc35a",
+      "conversation_id": "conv_orbit_demo_01",
+      "direction": "OUTBOUND",
+      "type": "TEXT",
+      "content": "🎟️ *Movie Tickets Confirmed on BookMyShow!*\n\n🎬 *Movie:* Interstellar (10th Anniversary Re-Release)\n📍 *Cinema:* PVR ICON: Gold Class & IMAX, Phoenix Palladium\n🕒 *Showtime:* 04:00 PM Today\n🚪 *Audi / Screen:* Audi 03 (IMAX Laser)\n💺 *Seats:* F10, F11\n💰 *Billing:* ₹913 (Paid via BookMyShow Wallet)\n💳 *Remaining Account Balance:* ₹587\n🆔 *Booking ID:* `BMS-7989536`\n📱 *M-Ticket Reference:* `QR_BMS_PASS_BMS-7989536`\n\n🍿 Enjoy your movie! Your digital ticket barcode has been saved to your BookMyShow account.",
+      "timestamp": "2026-11-15T08:49:03.149Z"
     }
   },
   "tasks": {
@@ -20530,7 +20547,7 @@
         "date": "today",
         "platform": "BookMyShow"
       },
-      "status": "AWAITING_APPROVAL",
+      "status": "COMPLETED",
       "risk": "HIGH",
       "steps": [
         {
@@ -20634,7 +20651,25 @@
             "canPayFromWallet": true,
             "idempotencyKey": "idem_task_e5e616c6_movie_booking"
           },
-          "status": "PENDING"
+          "status": "COMPLETED",
+          "started_at": "2026-11-15T08:49:03.148Z",
+          "result": {
+            "bookingId": "BMS-7989536",
+            "providerBookingId": "BMS-7989536",
+            "audiNumber": "Audi 03 (IMAX Laser)",
+            "movieTitle": "Interstellar (10th Anniversary Re-Release)",
+            "cinemaName": "PVR ICON: Gold Class & IMAX, Phoenix Palladium",
+            "showTime": "04:00 PM Today",
+            "languageFormat": "English (IMAX 2D)",
+            "seats": "F10, F11",
+            "totalPaid": 913,
+            "paymentMethod": "WALLET_BALANCE",
+            "remainingWalletBalance": 587,
+            "qrCode": "QR_BMS_PASS_BMS-7989536",
+            "status": "CONFIRMED"
+          },
+          "provider_reference": "BMS-7989536",
+          "completed_at": "2026-11-15T08:49:03.149Z"
         }
       ],
       "current_step_index": 2,
@@ -20677,6 +20712,11 @@
             "input_params": {}
           }
         ]
+      },
+      "verification_details": {
+        "provider_confirmed": true,
+        "provider_response_id": "BMS-7989536",
+        "verified_at": "2026-11-15T08:49:03.149Z"
       }
     }
   },
@@ -23768,8 +23808,11 @@
       },
       "nonce": "4496bcaa1074d46c3fc7ef7b549311a0",
       "expires_at": "2026-11-15T09:02:42.500Z",
-      "decision": "PENDING",
-      "used": false
+      "decision": "APPROVED",
+      "used": true,
+      "decision_at": "2026-11-15T08:49:03.148Z",
+      "decided_by_channel": "web_simulator",
+      "used_at": "2026-11-15T08:49:03.148Z"
     }
   },
   "memoryItems": {
@@ -23805,6 +23848,31 @@
     }
   },
   "auditEvents": [
+    {
+      "id": "aud_df80e81e",
+      "user_id": "usr_orbit_demo_01",
+      "task_id": "task_e5e616c6",
+      "correlation_id": "corr_a592fe24",
+      "actor": "AGENT",
+      "action": "ACTION_EXECUTED_AND_VERIFIED",
+      "tool": "movie_process_payment_and_confirm",
+      "approval_id": "appr_91dd777d",
+      "status": "SUCCESS",
+      "provider_reference": "BMS-7989536",
+      "payload_summary": "Executed movie_process_payment_and_confirm with provider reference BMS-7989536",
+      "timestamp": "2026-11-15T08:49:03.149Z"
+    },
+    {
+      "id": "aud_84069ea0",
+      "user_id": "usr_orbit_demo_01",
+      "task_id": "task_e5e616c6",
+      "actor": "USER",
+      "action": "APPROVAL_GRANTED",
+      "approval_id": "appr_91dd777d",
+      "status": "SUCCESS",
+      "payload_summary": "User decided APPROVED via web_simulator for action MOVIE_TICKET_PURCHASE",
+      "timestamp": "2026-11-15T08:49:03.148Z"
+    },
     {
       "id": "aud_1d7c95c1",
       "user_id": "usr_orbit_demo_01",
