@@ -1,0 +1,227 @@
+// Project Orbit — PRD Data Models and Domain Types
+
+export type UserStatus = 'ACTIVE' | 'PAUSED' | 'REVOKED' | 'ONBOARDING';
+
+export interface User {
+  id: string;
+  phone_hash: string;
+  phone_masked: string;
+  locale: string;
+  timezone: string;
+  status: UserStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Workspace {
+  id: string;
+  owner_user_id: string;
+  plan: 'FREE_PILOT' | 'PRO';
+  settings: {
+    quiet_hours_enabled: boolean;
+    quiet_hours_start: string; // e.g. "22:00"
+    quiet_hours_end: string;   // e.g. "08:00"
+    notifications_enabled: boolean;
+    require_approval_all_external: boolean;
+  };
+  created_at: string;
+}
+
+export type IntegrationProvider = 'google_workspace' | 'whatsapp';
+
+export interface Integration {
+  id: string;
+  user_id: string;
+  provider: IntegrationProvider;
+  scopes: string[];
+  token_ref: string; // Token reference only; raw secret stored outside app DB
+  status: 'CONNECTED' | 'DISCONNECTED' | 'EXPIRED' | 'REVOKED';
+  connected_at: string;
+  expires_at?: string;
+  account_email?: string;
+}
+
+export type ChannelType = 'whatsapp' | 'web_simulator';
+
+export interface Conversation {
+  id: string;
+  user_id: string;
+  channel: ChannelType;
+  external_thread_id: string; // WhatsApp sender phone number or simulator session ID
+  last_interaction_at: string;
+}
+
+export type MessageDirection = 'INBOUND' | 'OUTBOUND';
+export type MessageType = 'TEXT' | 'INTERACTIVE_BUTTONS' | 'FILE' | 'STATUS_NOTIFICATION';
+
+export interface Message {
+  id: string;
+  conversation_id: string;
+  direction: MessageDirection;
+  type: MessageType;
+  content: string;
+  content_ref?: string;
+  metadata?: {
+    whatsapp_message_id?: string;
+    action_type?: string;
+    approval_id?: string;
+    buttons?: Array<{ id: string; title: string }>;
+    file_name?: string;
+    file_type?: string;
+  };
+  timestamp: string;
+}
+
+export type TaskStatus =
+  | 'RECEIVED'
+  | 'UNDERSTANDING'
+  | 'NEEDS_INPUT'
+  | 'PLANNED'
+  | 'AWAITING_APPROVAL'
+  | 'RUNNING'
+  | 'COMPLETED'
+  | 'PARTIAL'
+  | 'FAILED'
+  | 'REJECTED'
+  | 'CANCELLED'
+  | 'DENIED'
+  | 'EXPIRED'
+  | 'CLOSED';
+
+export type RiskLevel = 'LOW' | 'MEDIUM' | 'HIGH';
+
+export interface TaskStep {
+  id: string;
+  task_id: string;
+  step_number: number;
+  tool_name: string;
+  description: string;
+  risk_level: RiskLevel;
+  requires_approval: boolean;
+  input_params: Record<string, any>;
+  status: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'SKIPPED';
+  result?: Record<string, any>;
+  provider_reference?: string;
+  error_message?: string;
+  started_at?: string;
+  completed_at?: string;
+}
+
+export interface TaskPlan {
+  summary: string;
+  steps: Array<{
+    step_number: number;
+    tool_name: string;
+    description: string;
+    risk_level: RiskLevel;
+    requires_approval: boolean;
+    input_params: Record<string, any>;
+  }>;
+  risk: RiskLevel;
+  side_effects: string[];
+}
+
+export interface Task {
+  id: string;
+  user_id: string;
+  conversation_id: string;
+  intent: string;
+  intent_confidence: number;
+  entities: Record<string, any>;
+  status: TaskStatus;
+  risk: RiskLevel;
+  plan?: TaskPlan;
+  steps: TaskStep[];
+  current_step_index: number;
+  correlation_id: string;
+  failure_reason?: string;
+  verification_details?: {
+    provider_confirmed: boolean;
+    provider_response_id?: string;
+    verified_at?: string;
+  };
+  created_at: string;
+  updated_at: string;
+}
+
+export type ApprovalDecision = 'PENDING' | 'APPROVED' | 'DENIED' | 'EXPIRED' | 'CANCELLED';
+
+export interface ActionPreview {
+  action_type: 'EMAIL_SEND' | 'CALENDAR_CREATE' | 'REMINDER_CREATE' | 'MEMORY_DELETE' | 'DATA_PURGE';
+  title: string;
+  summary: string;
+  recipient_or_target?: string;
+  details: Record<string, any>;
+  warning?: string;
+}
+
+export interface Approval {
+  id: string;
+  task_id: string;
+  task_step_id: string;
+  user_id: string;
+  payload_hash: string; // SHA-256 hash of immutable canonical JSON
+  action_preview: ActionPreview;
+  canonical_payload: Record<string, any>;
+  nonce: string; // One-time use nonce
+  expires_at: string;
+  decision: ApprovalDecision;
+  decision_at?: string;
+  used: boolean;
+  used_at?: string;
+  decided_by_channel?: ChannelType;
+}
+
+export interface MemoryItem {
+  id: string;
+  user_id: string;
+  category: 'PREFERENCE' | 'CONTACT' | 'CONSTRAINT' | 'NOTE';
+  key: string;
+  value: string;
+  source: 'USER_EXPLICIT' | 'CONVERSATION_INFERRED';
+  consent: boolean;
+  created_at: string;
+  expires_at?: string;
+}
+
+export type AuditActor = 'USER' | 'AGENT' | 'SYSTEM' | 'APPROVAL_GATEWAY';
+
+export interface AuditEvent {
+  id: string;
+  user_id: string;
+  task_id?: string;
+  correlation_id?: string;
+  actor: AuditActor;
+  action: string;
+  tool?: string;
+  approval_id?: string;
+  status: 'SUCCESS' | 'WARNING' | 'FAILED' | 'BLOCKED';
+  payload_summary: string;
+  provider_reference?: string;
+  security_flag?: string;
+  timestamp: string;
+}
+
+export type ReminderStatus = 'PENDING' | 'SNOOZED' | 'DELIVERED' | 'CANCELLED';
+
+export interface Reminder {
+  id: string;
+  user_id: string;
+  text: string;
+  due_at: string; // ISO string
+  timezone: string;
+  status: ReminderStatus;
+  snoozed_until?: string;
+  delivered_at?: string;
+  created_at: string;
+}
+
+export interface WebhookEventLog {
+  id: string;
+  event_id: string; // Idempotency key from provider
+  channel: ChannelType;
+  raw_payload: any;
+  received_at: string;
+  processed: boolean;
+  status: 'PROCESSED' | 'DUPLICATE_IGNORED' | 'SIGNATURE_INVALID' | 'FAILED';
+}

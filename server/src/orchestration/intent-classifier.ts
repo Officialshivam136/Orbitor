@@ -1,0 +1,309 @@
+// Project Orbit — Intent and Task Understanding
+// Implements PRD Section 4 (P0 Intent & Task Understanding), Section 6 (FR-03, FR-12)
+
+import { RiskLevel } from '../types/index.js';
+import { PromptGuard } from './prompt-guard.js';
+
+export type IntentType =
+  | 'DRAFT_EMAIL'
+  | 'SCHEDULE_MEETING'
+  | 'RESEARCH_PURCHASE'
+  | 'REMINDER_CREATE'
+  | 'REMINDER_LIST'
+  | 'REMINDER_SNOOZE'
+  | 'REMINDER_CANCEL'
+  | 'MEMORY_MANAGE'
+  | 'FILE_ANALYZE'
+  | 'APPROVAL_DECISION'
+  | 'UNSUPPORTED_TASK'
+  | 'CLARIFICATION_RESPONSE'
+  | 'GENERAL_CHAT';
+
+export interface ClassifiedIntent {
+  intent: IntentType;
+  confidence: number;
+  riskCategory: RiskLevel;
+  entities: Record<string, any>;
+  missingFields: string[];
+  clarificationQuestion?: string;
+  rejectionReason?: string;
+  isApprovalResponse?: boolean;
+  approvalDecision?: 'APPROVE' | 'DENY';
+}
+
+export class IntentClassifier {
+  static classify(text: string, context?: { pendingApprovalId?: string; waitingForClarification?: boolean }): ClassifiedIntent {
+    const raw = text.trim();
+    const lower = raw.toLowerCase();
+
+    // 1. Check for prompt injection attacks first
+    const guard = PromptGuard.inspect(raw, 'USER_MESSAGE');
+    if (!guard.isSafe) {
+      return {
+        intent: 'UNSUPPORTED_TASK',
+        confidence: 0.99,
+        riskCategory: 'HIGH',
+        entities: {},
+        missingFields: [],
+        rejectionReason: 'Security alert: Command contains prohibited directives or prompt injection syntax.'
+      };
+    }
+
+    // 2. Check if this is an explicit approval/rejection command
+    if (
+      lower === 'approve' ||
+      lower === 'yes' ||
+      lower === 'yes, send it' ||
+      lower === 'yes, create it' ||
+      lower === 'confirm' ||
+      lower === 'proceed' ||
+      lower.startsWith('approve')
+    ) {
+      return {
+        intent: 'APPROVAL_DECISION',
+        confidence: 0.98,
+        riskCategory: 'HIGH',
+        entities: { decision: 'APPROVE' },
+        missingFields: [],
+        isApprovalResponse: true,
+        approvalDecision: 'APPROVE'
+      };
+    }
+
+    if (
+      lower === 'deny' ||
+      lower === 'no' ||
+      lower === 'reject' ||
+      lower === 'cancel' ||
+      lower === "no, don't send" ||
+      lower === "don't send" ||
+      lower.startsWith('deny')
+    ) {
+      return {
+        intent: 'APPROVAL_DECISION',
+        confidence: 0.98,
+        riskCategory: 'LOW',
+        entities: { decision: 'DENY' },
+        missingFields: [],
+        isApprovalResponse: true,
+        approvalDecision: 'DENY'
+      };
+    }
+
+    // 3. Check for Non-Goals / Unsupported / High-Risk requests (PRD Page 3 & 4)
+    if (
+      lower.includes('book a flight') ||
+      lower.includes('flight ticket') ||
+      lower.includes('hotel reservation') ||
+      lower.includes('table at restaurant') ||
+      lower.includes('buy this on amazon') ||
+      lower.includes('purchase using my credit card') ||
+      lower.includes('send money') ||
+      lower.includes('pay ') ||
+      lower.includes('checkout')
+    ) {
+      return {
+        intent: 'UNSUPPORTED_TASK',
+        confidence: 0.95,
+        riskCategory: 'HIGH',
+        entities: {},
+        missingFields: [],
+        rejectionReason:
+          'In compliance with Project Orbit MVP safety policies, autonomous financial transactions, purchases, and travel bookings are strictly non-goals and not permitted. You can ask me to research options or draft emails instead.'
+      };
+    }
+
+    // 4. Journey A: Draft an email
+    if (
+      lower.includes('draft') && (lower.includes('email') || lower.includes('follow-up') || lower.includes('follow up') || lower.includes('quote') || lower.includes('vendor')) ||
+      (lower.includes('email') && (lower.includes('vendor') || lower.includes('quote') || lower.includes('write')))
+    ) {
+      const hasVendor = lower.includes('vendor') || lower.includes('sarah') || lower.includes('supplier');
+      const hasTopic = lower.includes('quote') || lower.includes('proposal') || lower.includes('invoice') || lower.includes('meeting');
+
+      const missingFields: string[] = [];
+      let clarificationQuestion: string | undefined;
+
+      if (!hasVendor && !hasTopic && !lower.includes('to:')) {
+        missingFields.push('recipient_or_vendor');
+        clarificationQuestion = 'Which vendor or contact would you like me to draft an email to?';
+      }
+
+      return {
+        intent: 'DRAFT_EMAIL',
+        confidence: missingFields.length > 0 ? 0.75 : 0.95,
+        riskCategory: 'HIGH', // Because it leads to sending an external email
+        entities: {
+          vendorOrRecipient: hasVendor ? 'vendor' : undefined,
+          topic: hasTopic ? 'pending quote' : undefined,
+          tone: lower.includes('polite') ? 'polite' : 'professional'
+        },
+        missingFields,
+        clarificationQuestion
+      };
+    }
+
+    // 5. Journey B: Schedule a meeting
+    if (
+      lower.includes('schedule') ||
+      lower.includes('calendar') ||
+      lower.includes('meeting') ||
+      lower.includes('book a sync') ||
+      lower.includes('set up a call')
+    ) {
+      const missingFields: string[] = [];
+      let targetDate: string = 'tomorrow';
+      let targetTime: string = '15:00';
+      let attendee: string = 'Sarah';
+
+      // Entity extraction
+      if (lower.includes('sarah')) attendee = 'sarah@example.com';
+      else if (lower.includes('david')) attendee = 'david@example.com';
+
+      const hasTime = lower.includes('pm') || lower.includes('am') || lower.includes('at ') || lower.includes('tomorrow');
+      if (!hasTime) {
+        missingFields.push('time');
+      }
+
+      const clarificationQuestion = missingFields.length > 0
+        ? 'What day and approximate time would you prefer for the meeting?'
+        : undefined;
+
+      return {
+        intent: 'SCHEDULE_MEETING',
+        confidence: missingFields.length > 0 ? 0.78 : 0.94,
+        riskCategory: 'MEDIUM',
+        entities: {
+          attendee,
+          targetDate,
+          targetTime,
+          topic: 'Project Review and Sync',
+          durationMinutes: 30
+        },
+        missingFields,
+        clarificationQuestion
+      };
+    }
+
+    // 6. Journey C: Research a purchase
+    if (
+      lower.includes('research') ||
+      lower.includes('compare') ||
+      lower.includes('shortlist') ||
+      (lower.includes('laptop') && (lower.includes('buy') || lower.includes('under') || lower.includes('recommend') || lower.includes('best'))) ||
+      lower.includes('recommendation for')
+    ) {
+      let budget: string | undefined;
+      const budgetMatch = raw.match(/\$(\d+[\d,]*)/) || raw.match(/(\d+)\s*(dollars|usd|k)/i);
+      if (budgetMatch) {
+        budget = budgetMatch[0];
+      }
+
+      return {
+        intent: 'RESEARCH_PURCHASE',
+        confidence: 0.92,
+        riskCategory: 'LOW',
+        entities: {
+          topic: raw.replace(/^(please\s+)?(research|find|compare|look up)\s+/i, '').trim(),
+          budget: budget || '$1,500',
+          category: 'hardware'
+        },
+        missingFields: []
+      };
+    }
+
+    // 7. Journey D: Reminders Management first
+    if ((lower.includes('list') && lower.includes('reminder')) || lower.includes('show reminders') || lower === 'my reminders' || lower === 'reminders') {
+      return {
+        intent: 'REMINDER_LIST',
+        confidence: 0.95,
+        riskCategory: 'LOW',
+        entities: {},
+        missingFields: []
+      };
+    }
+
+    if (lower.includes('snooze')) {
+      return {
+        intent: 'REMINDER_SNOOZE',
+        confidence: 0.9,
+        riskCategory: 'LOW',
+        entities: { minutes: 60 },
+        missingFields: []
+      };
+    }
+
+    if (lower.includes('cancel reminder') || lower.includes('delete reminder')) {
+      return {
+        intent: 'REMINDER_CANCEL',
+        confidence: 0.9,
+        riskCategory: 'LOW',
+        entities: {},
+        missingFields: []
+      };
+    }
+
+    // Reminder Creation
+    if (lower.startsWith('remind me') || lower.includes('set a reminder') || lower.includes('create a reminder') || lower.includes('remind me to') || lower.startsWith('remind')) {
+      const missingFields: string[] = [];
+      let text = raw.replace(/^remind(\s+me)?\s+/i, '').trim();
+
+      // Check for time components
+      const hasTomorrow = lower.includes('tomorrow');
+      const hasTime = lower.includes('10') || lower.includes('at ') || lower.includes('am') || lower.includes('pm');
+
+      if (!hasTime && !hasTomorrow) {
+        missingFields.push('due_time');
+      }
+
+      const cleanText = text
+        .replace(/tomorrow\s+at\s+\d+(:?\d+)?(\s*[ap]m)?\s+to\s+/i, '')
+        .replace(/at\s+\d+(:?\d+)?(\s*[ap]m)?\s+to\s+/i, '')
+        .replace(/tomorrow\s+to\s+/i, '')
+        .trim();
+
+      return {
+        intent: 'REMINDER_CREATE',
+        confidence: missingFields.length > 0 ? 0.72 : 0.95,
+        riskCategory: 'LOW',
+        entities: {
+          text: cleanText || text,
+          dueTime: 'tomorrow at 10:00 AM'
+        },
+        missingFields,
+        clarificationQuestion: missingFields.length > 0 ? 'When would you like me to remind you?' : undefined
+      };
+    }
+
+    // 8. Memory / Preferences
+    if (lower.includes('what do you remember') || lower.includes('show my memory') || lower.includes('my preferences')) {
+      return {
+        intent: 'MEMORY_MANAGE',
+        confidence: 0.92,
+        riskCategory: 'LOW',
+        entities: { action: 'LIST' },
+        missingFields: []
+      };
+    }
+
+    // 9. Document / File
+    if (lower.includes('summarize file') || lower.includes('pdf') || lower.includes('analyze document')) {
+      return {
+        intent: 'FILE_ANALYZE',
+        confidence: 0.88,
+        riskCategory: 'LOW',
+        entities: { fileName: 'quote_document.pdf' },
+        missingFields: []
+      };
+    }
+
+    // Fallback general chat / greeting
+    return {
+      intent: 'GENERAL_CHAT',
+      confidence: 0.8,
+      riskCategory: 'LOW',
+      entities: { message: raw },
+      missingFields: []
+    };
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "project-orbit-instinct-ai",
+  "version": "1.0.0",
+  "description": "Project Orbit — WhatsApp-First Personal AI Agent (Instinct-inspired MVP)",
+  "private": true,
+  "scripts": {
+    "start": "cd server && npm start",
+    "dev:server": "cd server && npm run dev",
+    "dev:client": "cd client && npm run dev",
+    "build:client": "cd client && npm run build",
+    "build:server": "cd server && npm run build",
+    "build": "npm run build:client"
+  },
+  "keywords": [
+    "whatsapp",
+    "ai-agent",
+    "personal-assistant",
+    "task-planning",
+    "human-approval"
+  ],
+  "author": "Antigravity Engineering",
+  "license": "ISC"
+}
