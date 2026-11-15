@@ -1,9 +1,10 @@
 // Project Orbit — 3D Holographic Pass Visualizer
 // Renders dynamic, interactive 3D passes for Movie Tickets, Flight Boarding Passes, and Grocery Deliveries
-// Clean Neutral Luxury Platinum & Ivory Aesthetic
+// Clean Neutral Luxury Platinum & Ivory Aesthetic with Dynamic Scannable QR Codes
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Film, Plane, Zap, CheckCircle2, QrCode } from 'lucide-react';
+import QRCode from 'qrcode';
 
 interface HolographicPassProps {
   type: 'MOVIE' | 'FLIGHT' | 'GROCERY';
@@ -29,6 +30,21 @@ export const HolographicPass: React.FC<HolographicPassProps> = ({
 }) => {
   const [rotate, setRotate] = useState({ x: 0, y: 0 });
   const [isHovered, setIsHovered] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
+
+  useEffect(() => {
+    const codeData = barcodeOrQr || `ORBIT_PASS_${referenceId}_${totalPaid}`;
+    QRCode.toDataURL(codeData, {
+      margin: 1,
+      width: 128,
+      color: {
+        dark: '#0f172a',
+        light: '#ffffff'
+      }
+    })
+      .then(url => setQrDataUrl(url))
+      .catch(console.warn);
+  }, [barcodeOrQr, referenceId, totalPaid]);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const card = e.currentTarget;
@@ -127,8 +143,12 @@ export const HolographicPass: React.FC<HolographicPassProps> = ({
         {/* Bottom Bar: Barcode / OTP / Total Paid */}
         <div className="flex items-center justify-between pt-3 border-t border-slate-200 mt-2">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-800 shadow-xs">
-              <QrCode className="w-4 h-4" />
+            <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center p-0.5 shadow-xs overflow-hidden">
+              {qrDataUrl ? (
+                <img src={qrDataUrl} alt="Pass QR" className="w-full h-full object-contain" />
+              ) : (
+                <QrCode className="w-4 h-4 text-slate-700" />
+              )}
             </div>
             <div>
               <span className="text-[10px] text-slate-500 block font-mono">CONFIRMED PASS</span>

@@ -18,7 +18,12 @@ import {
   Smartphone,
   Monitor,
   Zap,
-  Lock
+  Lock,
+  QrCode,
+  Copy,
+  ExternalLink,
+  List,
+  CreditCard
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { ThreeOrbitCore } from './ThreeOrbitCore.js';
@@ -56,6 +61,22 @@ export const WhatsAppSimulator: React.FC<WhatsAppSimulatorProps> = ({
   const [showFileModal, setShowFileModal] = useState(false);
   const [showVoiceModal, setShowVoiceModal] = useState(false);
   const [selectedSampleFile, setSelectedSampleFile] = useState('Vendor_Quotation_Q84920.pdf');
+  const [activeListModal, setActiveListModal] = useState<{
+    title: string;
+    buttonText: string;
+    sections: Array<{
+      title: string;
+      rows: Array<{ id: string; title: string; description?: string }>;
+    }>;
+  } | null>(null);
+  const [upiPinInputs, setUpiPinInputs] = useState<{ [approvalId: string]: string }>({});
+  const [copiedUpi, setCopiedUpi] = useState<string | null>(null);
+
+  const handleCopyUpi = (uri: string) => {
+    navigator.clipboard.writeText(uri);
+    setCopiedUpi(uri);
+    setTimeout(() => setCopiedUpi(null), 2000);
+  };
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const recordingTimerRef = useRef<any>(null);
@@ -554,6 +575,27 @@ export const WhatsAppSimulator: React.FC<WhatsAppSimulatorProps> = ({
             </div>
 
             <div className="space-y-2.5 text-xs">
+              {/* BookMyShow UPI PIN Flow Scenario */}
+              <button
+                onClick={async () => {
+                  if (onSetWalletBalance) await onSetWalletBalance(0);
+                  handleQuickPrompt('Book movie slot for me for the today at 4:00 PM of any show.');
+                }}
+                className="w-full text-left p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100/90 border border-slate-200 transition-all group hover:border-slate-300 shadow-2xs"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-900 font-bold text-xs flex items-center gap-1.5">
+                    <span>💳 BMS: UPI PIN Payment (₹0 Wallet)</span>
+                  </span>
+                  <span className="text-[9px] uppercase font-bold text-slate-700 bg-white px-2 py-0.5 rounded-md border border-slate-200 shadow-2xs">
+                    UPI Dynamic QR
+                  </span>
+                </div>
+                <div className="text-[11px] text-slate-500 mt-1.5 line-clamp-2">
+                  "Book movie slot with ₹0 wallet ➔ Triggers dynamic NPCI UPI QR & UPI PIN gateway"
+                </div>
+              </button>
+
               {/* BookMyShow Flow */}
               <button
                 onClick={() => handleQuickPrompt('Book movie slot for me for the today at 4:00 PM of any show.')}
@@ -773,8 +815,112 @@ export const WhatsAppSimulator: React.FC<WhatsAppSimulatorProps> = ({
                           </div>
                         )}
 
+                        {/* Interactive WhatsApp List Message Trigger */}
+                        {msg.metadata?.list && (
+                          <div className="mt-2.5 pt-2.5 border-t border-slate-200">
+                            <button
+                              type="button"
+                              onClick={() => setActiveListModal(msg.metadata?.list || null)}
+                              className="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 font-bold text-xs border border-slate-300 shadow-2xs flex items-center justify-center gap-2 transition-all active:scale-95"
+                            >
+                              <List className="w-4 h-4 text-slate-700" />
+                              <span>{msg.metadata.list.buttonText || 'View Options'}</span>
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Dynamic Real-Time UPI QR Code & Intent Card */}
+                        {msg.metadata?.upi_payment && (
+                          <div className="mt-3 pt-3 border-t border-slate-200 space-y-3">
+                            <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2.5">
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="font-extrabold text-slate-900 flex items-center gap-1.5">
+                                  <CreditCard className="w-4 h-4 text-slate-800" />
+                                  <span>{msg.metadata.upi_payment.payeeName}</span>
+                                </span>
+                                <span className="font-mono font-black text-slate-900 bg-white px-2.5 py-0.5 rounded-lg border border-slate-200">
+                                  ₹{msg.metadata.upi_payment.amount}
+                                </span>
+                              </div>
+
+                              {/* Render Dynamic QR Code */}
+                              <div className="flex items-center gap-3 bg-white p-2.5 rounded-xl border border-slate-200">
+                                {msg.metadata.upi_payment.qrSvgDataUri ? (
+                                  <img
+                                    src={msg.metadata.upi_payment.qrSvgDataUri}
+                                    alt="UPI QR"
+                                    className="w-20 h-20 rounded-lg border border-slate-200 shrink-0"
+                                  />
+                                ) : (
+                                  <div className="w-20 h-20 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
+                                    <QrCode className="w-10 h-10 text-slate-700" />
+                                  </div>
+                                )}
+                                <div className="space-y-1 text-[11px] leading-tight flex-1">
+                                  <div className="font-mono font-bold text-slate-900 truncate">
+                                    {msg.metadata.upi_payment.vpa}
+                                  </div>
+                                  <div className="text-slate-500 font-mono text-[10px]">
+                                    Ref: {msg.metadata.upi_payment.transactionRef}
+                                  </div>
+                                  <div className="flex items-center gap-1.5 pt-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => msg.metadata?.upi_payment && handleCopyUpi(msg.metadata.upi_payment.upiUri)}
+                                      className="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold border border-slate-200 transition-colors"
+                                    >
+                                      {copiedUpi === msg.metadata.upi_payment.upiUri ? 'Copied ✓' : 'Copy UPI Link'}
+                                    </button>
+                                    <a
+                                      href={msg.metadata.upi_payment.upiUri}
+                                      className="px-2 py-1 rounded-md bg-slate-900 text-white text-[10px] font-bold shadow-2xs hover:bg-slate-800 transition-colors"
+                                    >
+                                      Pay App ➔
+                                    </a>
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Instant 4-Digit UPI PIN Field Simulation */}
+                              <div className="pt-1 space-y-1.5">
+                                <label className="text-[10px] text-slate-500 block font-medium">
+                                  Enter 4-Digit UPI PIN to Authorize:
+                                </label>
+                                <div className="flex items-center gap-2">
+                                  <input
+                                    type="password"
+                                    maxLength={6}
+                                    placeholder="••••"
+                                    value={upiPinInputs[msg.metadata.approval_id || msg.id] || ''}
+                                    onChange={e =>
+                                      setUpiPinInputs({
+                                        ...upiPinInputs,
+                                        [msg.metadata?.approval_id || msg.id]: e.target.value
+                                      })
+                                    }
+                                    className="w-24 bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-center text-xs font-mono tracking-widest text-slate-900 focus:outline-none focus:border-slate-500"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (msg.metadata?.approval_id) {
+                                        handleApproveWithCelebration(msg.metadata.approval_id, 'APPROVE');
+                                      }
+                                    }}
+                                    disabled={isLoading}
+                                    className="flex-1 py-1.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-2xs transition-all active:scale-95 flex items-center justify-center gap-1.5"
+                                  >
+                                    <Check className="w-3.5 h-3.5" />
+                                    <span>Verify PIN & Pay</span>
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
                         {/* Interactive Buttons for Gated Approvals */}
-                        {msg.type === 'INTERACTIVE_BUTTONS' && msg.metadata?.buttons && (
+                        {(msg.type === 'INTERACTIVE_BUTTONS' || msg.type === 'UPI_PAYMENT_REQUEST') && msg.metadata?.buttons && !msg.metadata?.upi_payment && (
                           <div className="mt-3 pt-3 border-t border-slate-200 space-y-2.5">
                             <div className="text-[10px] uppercase font-bold tracking-wider text-slate-600 mb-1 flex items-center gap-1.5">
                               <Shield className="w-3.5 h-3.5" />
@@ -871,6 +1017,53 @@ export const WhatsAppSimulator: React.FC<WhatsAppSimulatorProps> = ({
                   </button>
                 )}
               </form>
+
+              {/* Interactive WhatsApp List Bottom-Sheet Modal */}
+              {activeListModal && (
+                <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex flex-col justify-end p-2 animate-in fade-in duration-150">
+                  <div className="bg-white rounded-3xl p-5 shadow-2xl border border-slate-200 space-y-4 max-h-[85%] overflow-y-auto">
+                    <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                      <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                        <List className="w-4 h-4 text-slate-700" />
+                        <span>{activeListModal.title}</span>
+                      </h4>
+                      <button
+                        onClick={() => setActiveListModal(null)}
+                        className="p-1 rounded-full text-slate-400 hover:text-slate-800"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <div className="space-y-3">
+                      {activeListModal.sections.map((sec, sIdx) => (
+                        <div key={sIdx} className="space-y-1.5">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1">
+                            {sec.title}
+                          </div>
+                          <div className="space-y-1">
+                            {sec.rows.map(row => (
+                              <div
+                                key={row.id}
+                                onClick={() => {
+                                  setActiveListModal(null);
+                                  onSendMessage(row.title);
+                                }}
+                                className="p-3 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer transition-all hover:border-slate-300 active:scale-[0.99]"
+                              >
+                                <div className="text-xs font-bold text-slate-900">{row.title}</div>
+                                {row.description && (
+                                  <div className="text-[11px] text-slate-500 mt-0.5">{row.description}</div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

@@ -84,7 +84,37 @@ export class WhatsAppAdapter {
       to: normalizedTo
     };
 
-    if (message.type === 'INTERACTIVE_BUTTONS' && message.metadata?.buttons) {
+    if (message.type === 'INTERACTIVE_LIST' && message.metadata?.list) {
+      payload.type = 'interactive';
+      payload.interactive = {
+        type: 'list',
+        header: { type: 'text', text: message.metadata.list.title },
+        body: { text: message.content },
+        action: {
+          button: message.metadata.list.buttonText,
+          sections: message.metadata.list.sections
+        }
+      };
+    } else if (message.type === 'UPI_PAYMENT_REQUEST') {
+      const upiPay = message.metadata?.upi_payment;
+      const bodyText = upiPay
+        ? `${message.content}\n\n📲 *Instant UPI Intent Link:*\n${upiPay.upiUri}`
+        : message.content;
+      payload.type = 'interactive';
+      payload.interactive = {
+        type: 'button',
+        body: { text: bodyText },
+        action: {
+          buttons: (message.metadata?.buttons || [
+            { id: 'btn_approve', title: '✅ Authorize & Pay' },
+            { id: 'btn_deny', title: '❌ Deny' }
+          ]).map((b: any) => ({
+            type: 'reply',
+            reply: { id: b.id, title: b.title }
+          }))
+        }
+      };
+    } else if (message.type === 'INTERACTIVE_BUTTONS' && message.metadata?.buttons) {
       payload.type = 'interactive';
       payload.interactive = {
         type: 'button',

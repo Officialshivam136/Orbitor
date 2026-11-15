@@ -74,12 +74,30 @@ export interface Message {
   id: string;
   conversation_id: string;
   direction: 'INBOUND' | 'OUTBOUND';
-  type: 'TEXT' | 'INTERACTIVE_BUTTONS' | 'FILE' | 'STATUS_NOTIFICATION';
+  type: 'TEXT' | 'INTERACTIVE_BUTTONS' | 'INTERACTIVE_LIST' | 'UPI_PAYMENT_REQUEST' | 'FILE' | 'STATUS_NOTIFICATION';
   content: string;
   metadata?: {
     whatsapp_message_id?: string;
     approval_id?: string;
     buttons?: Array<{ id: string; title: string }>;
+    list?: {
+      buttonText: string;
+      title: string;
+      sections: Array<{
+        title: string;
+        rows: Array<{ id: string; title: string; description?: string }>;
+      }>;
+    };
+    upi_payment?: {
+      vpa: string;
+      payeeName: string;
+      amount: number;
+      currency: string;
+      transactionRef: string;
+      note: string;
+      upiUri: string;
+      qrSvgDataUri?: string;
+    };
     file_name?: string;
   };
   timestamp: string;

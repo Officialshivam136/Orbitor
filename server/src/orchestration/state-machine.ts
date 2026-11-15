@@ -15,6 +15,7 @@ import {
 import { IntentClassifier, ClassifiedIntent } from './intent-classifier.js';
 import { ToolRegistry } from '../tools/registry.js';
 import { ApprovalService } from '../approvals/approval-service.js';
+import { UPIPaymentEngine } from '../utils/upi-qr.js';
 
 export interface InboundMessageEvent {
   userId: string;
@@ -259,11 +260,33 @@ export class AgentOrchestrator {
           expiryMinutes: 15
         });
 
+        // Generate dynamic UPI Payment intent & QR if side-effect involves monetary transaction
+        let upiPayment: any = undefined;
+        if (
+          step.tool_name === 'movie_process_payment_and_confirm' ||
+          step.tool_name === 'quick_commerce_place_order' ||
+          step.tool_name === 'flight_confirm_booking'
+        ) {
+          const amount = step.input_params.totalAmount || 913;
+          const currentUser = store.getUser(userId);
+          const isWallet = step.input_params.canPayFromWallet && (currentUser?.wallet_balance_inr ?? 0) >= amount;
+          if (!isWallet) {
+            upiPayment = await UPIPaymentEngine.generateUPIPayment({
+              amount,
+              transactionRef: `ORB-${Date.now().toString().slice(-6)}`,
+              note: preview.title.slice(0, 24),
+              payeeName: preview.title.includes('Movie') ? 'BookMyShow Movies' : (preview.title.includes('Flight') ? 'Skyscanner Flights' : 'Zepto Dark Store'),
+              vpa: preview.title.includes('Movie') ? 'bookmyshow@icici' : (preview.title.includes('Flight') ? 'skyscanner@hdfc' : 'zepto@axis')
+            });
+          }
+        }
+
         // Send WhatsApp approval request with interactive buttons
         const approvalMessageContent =
           `📋 *Action Proposal: ${preview.title}*\n\n` +
           `${preview.summary}\n\n` +
           (preview.recipient_or_target ? `🎯 *Recipient/Target:* ${preview.recipient_or_target}\n` : '') +
+          (upiPayment ? `📲 *Dynamic UPI Payment:* ₹${upiPayment.amount} (${upiPayment.vpa})\n` : '') +
           `🔒 *Security Hash:* \`${approval.payload_hash.substring(0, 10)}...\` (Expires in 15m)\n\n` +
           `Reply *Approve* to execute or *Deny* to cancel.`;
 
@@ -271,14 +294,15 @@ export class AgentOrchestrator {
           id: `msg_appr_${uuidv4().substring(0, 8)}`,
           conversation_id: event.conversationId,
           direction: 'OUTBOUND',
-          type: 'INTERACTIVE_BUTTONS',
+          type: upiPayment ? 'UPI_PAYMENT_REQUEST' : 'INTERACTIVE_BUTTONS',
           content: approvalMessageContent,
           metadata: {
             approval_id: approval.id,
             buttons: [
-              { id: 'btn_approve', title: '✅ Approve & Send' },
+              { id: 'btn_approve', title: upiPayment ? '✅ Authorize & Pay' : '✅ Approve & Send' },
               { id: 'btn_deny', title: '❌ Deny' }
-            ]
+            ],
+            upi_payment: upiPayment
           },
           timestamp: new Date().toISOString()
         });
