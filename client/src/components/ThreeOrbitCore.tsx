@@ -1,5 +1,5 @@
 // Project Orbit — 3D Interactive WebGL Neural Core
-// Powered by Three.js — Neutral Platinum & Obsidian Starlight Aesthetic
+// Powered by Three.js — Neutral Platinum & High-Contrast Slate Edition
 
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
@@ -32,24 +32,24 @@ export const ThreeOrbitCore: React.FC<ThreeOrbitCoreProps> = ({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     mount.appendChild(renderer.domElement);
 
-    // 1. Central Core Wireframe Geometry (Icosahedron in Platinum Titanium)
+    // 1. Central Core Wireframe Geometry (Icosahedron in Deep Charcoal Slate)
     const coreGeo = new THREE.IcosahedronGeometry(4.8, 1);
     const coreMat = new THREE.MeshBasicMaterial({
-      color: 0xe4e4e7,
+      color: 0x1e293b,
       wireframe: true,
       transparent: true,
-      opacity: 0.55
+      opacity: 0.75
     });
     const coreMesh = new THREE.Mesh(coreGeo, coreMat);
     scene.add(coreMesh);
 
-    // 2. Surrounding Neural Swarm Particles (Neutral Starlight Silver)
+    // 2. Surrounding Neural Swarm Particles (Slate & Cobalt)
     const particleCount = 420;
     const particleGeo = new THREE.BufferGeometry();
     const positions = new Float32Array(particleCount * 3);
     const colors = new Float32Array(particleCount * 3);
 
-    const baseColor = new THREE.Color(0xd4d4d8);
+    const baseColor = new THREE.Color(0x334155);
 
     for (let i = 0; i < particleCount; i++) {
       const radius = 6.5 + Math.random() * 5.5;
@@ -69,22 +69,21 @@ export const ThreeOrbitCore: React.FC<ThreeOrbitCoreProps> = ({
     particleGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
     const particleMat = new THREE.PointsMaterial({
-      size: 0.28,
+      size: 0.32,
       vertexColors: true,
       transparent: true,
-      opacity: 0.8,
-      blending: THREE.AdditiveBlending
+      opacity: 0.85
     });
     const particleSystem = new THREE.Points(particleGeo, particleMat);
     scene.add(particleSystem);
 
-    // 3. Equatorial Orbital Rings (Titanium Silver)
+    // 3. Equatorial Orbital Rings (Slate Silver)
     const ringGeo = new THREE.RingGeometry(8.2, 8.35, 64);
     const ringMat = new THREE.MeshBasicMaterial({
-      color: 0xa1a1aa,
+      color: 0x64748b,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.35
+      opacity: 0.45
     });
     const ring1 = new THREE.Mesh(ringGeo, ringMat);
     ring1.rotation.x = Math.PI / 3;
@@ -110,7 +109,6 @@ export const ThreeOrbitCore: React.FC<ThreeOrbitCoreProps> = ({
 
     window.addEventListener('mousemove', handleMouseMove);
 
-    // Responsive Resize Handler
     const handleResize = () => {
       if (!mount) return;
       const newWidth = mount.clientWidth;
@@ -121,41 +119,34 @@ export const ThreeOrbitCore: React.FC<ThreeOrbitCoreProps> = ({
 
     window.addEventListener('resize', handleResize);
 
-    // Animation Loop
     let animationFrameId: number;
     let clock = new THREE.Clock();
 
     const animate = () => {
       animationFrameId = requestAnimationFrame(animate);
 
-      const delta = clock.getDelta();
-
-      // State-dependent rotation speed and color transitions
       let targetSpeed = 0.01;
-      let targetColor = new THREE.Color(0xd4d4d8);
+      let targetColor = new THREE.Color(0x1e293b);
 
       if (agentState === 'PLANNING') {
-        targetColor.setHex(0x818cf8); // Electric Indigo
+        targetColor.setHex(0x4f46e5); // Electric Indigo
         targetSpeed = 0.022;
       } else if (agentState === 'AWAITING_APPROVAL') {
-        targetColor.setHex(0xf59e0b); // Warm Amber
+        targetColor.setHex(0xd97706); // Warm Amber
         targetSpeed = 0.008;
       } else if (agentState === 'RUNNING') {
-        targetColor.setHex(0x38bdf8); // Sky Silver
+        targetColor.setHex(0x0284c7); // Sky Cobalt
         targetSpeed = 0.032;
       } else if (agentState === 'COMPLETED') {
-        targetColor.setHex(0xffffff); // Pure Pearl White
+        targetColor.setHex(0x0f172a); // Deep Slate
         targetSpeed = 0.01;
       } else {
-        // IDLE
-        targetColor.setHex(0xe4e4e7); // Platinum
+        targetColor.setHex(0x334155); // Slate
         targetSpeed = 0.01;
       }
 
-      // Smooth color transition
       coreMat.color.lerp(targetColor, 0.05);
 
-      // Core rotation with interactive mouse parallax
       coreMesh.rotation.x += (targetRotationX - coreMesh.rotation.x) * 0.08 + targetSpeed * 0.6;
       coreMesh.rotation.y += (targetRotationY - coreMesh.rotation.y) * 0.08 + targetSpeed;
 

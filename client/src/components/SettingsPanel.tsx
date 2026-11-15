@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { OrbitConfig } from '../types.js';
-import { Key, Shield, Smartphone, Globe, CheckCircle2, Copy, Save, ExternalLink, RefreshCw } from 'lucide-react';
+import { CheckCircle2, Save } from 'lucide-react';
 
 interface SettingsPanelProps {
   onSaved?: () => void;
@@ -17,7 +17,6 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ onSaved }) => {
   const [googleClientSecret, setGoogleClientSecret] = useState('');
   const [mode, setMode] = useState<'SANDBOX_SIMULATOR' | 'PRODUCTION_CLOUD'>('SANDBOX_SIMULATOR');
   const [isSaving, setIsSaving] = useState(false);
-  const [copiedField, setCopiedField] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const fetchConfig = async () => {
@@ -77,32 +76,26 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ onSaved }) => {
     }
   };
 
-  const copyToClipboard = (text: string, label: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedField(label);
-    setTimeout(() => setCopiedField(null), 2000);
-  };
-
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
-      <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 shadow-xl">
-        <h2 className="text-base font-extrabold text-white mb-1">Configuration & Credentials Studio</h2>
-        <p className="text-xs text-zinc-400 leading-relaxed">
+      <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs">
+        <h2 className="text-base font-extrabold text-slate-900 mb-1">Configuration & Credentials Studio</h2>
+        <p className="text-xs text-slate-600 leading-relaxed">
           Manage your production and sandbox keys. You can operate in local simulation mode or connect official Meta Cloud API & Google OAuth keys.
         </p>
       </div>
 
       {statusMessage && (
-        <div className="bg-zinc-800 border border-zinc-700 text-zinc-200 rounded-2xl p-4 text-xs font-semibold flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-zinc-100" />
+        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl p-4 text-xs font-semibold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
           <span>{statusMessage}</span>
         </div>
       )}
 
       <form onSubmit={handleSave} className="space-y-6">
         {/* Runtime Mode Selector */}
-        <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 shadow-xl space-y-4">
-          <h3 className="text-xs font-bold text-white uppercase tracking-wider font-mono">
+        <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs space-y-4">
+          <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider font-mono">
             Environment Operating Mode
           </h3>
 
@@ -111,17 +104,17 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ onSaved }) => {
               onClick={() => setMode('SANDBOX_SIMULATOR')}
               className={`p-4 rounded-2xl border cursor-pointer transition-all ${
                 mode === 'SANDBOX_SIMULATOR'
-                  ? 'bg-zinc-800 border-white ring-1 ring-white/20'
-                  : 'bg-zinc-950 border-zinc-800 hover:bg-zinc-850'
+                  ? 'bg-slate-50 border-slate-900 ring-1 ring-slate-900/10 shadow-xs'
+                  : 'bg-white border-slate-200 hover:bg-slate-50'
               }`}
             >
               <div className="flex items-center justify-between mb-1">
-                <span className="font-bold text-xs text-white">🧪 Sandbox Simulator Node</span>
+                <span className="font-bold text-xs text-slate-900">🧪 Sandbox Simulator Node</span>
                 {mode === 'SANDBOX_SIMULATOR' && (
-                  <span className="w-2 h-2 rounded-full bg-white"></span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-slate-900"></span>
                 )}
               </div>
-              <p className="text-[11px] text-zinc-400 leading-relaxed">
+              <p className="text-[11px] text-slate-600 leading-relaxed">
                 Internal testing with high-fidelity mock tools, instant verification, and zero API costs.
               </p>
             </div>
@@ -130,17 +123,17 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ onSaved }) => {
               onClick={() => setMode('PRODUCTION_CLOUD')}
               className={`p-4 rounded-2xl border cursor-pointer transition-all ${
                 mode === 'PRODUCTION_CLOUD'
-                  ? 'bg-zinc-800 border-white ring-1 ring-white/20'
-                  : 'bg-zinc-950 border-zinc-800 hover:bg-zinc-850'
+                  ? 'bg-slate-50 border-slate-900 ring-1 ring-slate-900/10 shadow-xs'
+                  : 'bg-white border-slate-200 hover:bg-slate-50'
               }`}
             >
               <div className="flex items-center justify-between mb-1">
-                <span className="font-bold text-xs text-white">⚡ Production Cloud API</span>
+                <span className="font-bold text-xs text-slate-900">⚡ Production Cloud API</span>
                 {mode === 'PRODUCTION_CLOUD' && (
-                  <span className="w-2 h-2 rounded-full bg-white"></span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-slate-900"></span>
                 )}
               </div>
-              <p className="text-[11px] text-zinc-400 leading-relaxed">
+              <p className="text-[11px] text-slate-600 leading-relaxed">
                 Connect live Meta WhatsApp Cloud Webhooks and live Google OAuth 2.0 endpoints.
               </p>
             </div>
@@ -148,66 +141,66 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ onSaved }) => {
         </div>
 
         {/* Gemini API Key */}
-        <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 shadow-xl space-y-4">
+        <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold text-white uppercase tracking-wider font-mono">
+            <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider font-mono">
               Google Gemini LLM Credentials
             </h3>
             <span className={`text-[10px] font-mono px-2.5 py-0.5 rounded-full ${
-              config?.hasGeminiKey ? 'bg-zinc-800 text-zinc-200 border border-zinc-700' : 'bg-zinc-950 text-zinc-500 border border-zinc-800'
+              config?.hasGeminiKey ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-slate-100 text-slate-600 border border-slate-200'
             }`}>
               {config?.hasGeminiKey ? 'KEY CONFIGURED' : 'RUNNING LOCAL FALLBACK'}
             </span>
           </div>
 
           <div>
-            <label className="text-xs text-zinc-400 block mb-1">Gemini API Key</label>
+            <label className="text-xs text-slate-600 block mb-1">Gemini API Key</label>
             <input
               type="password"
               value={geminiApiKey}
               onChange={e => setGeminiApiKey(e.target.value)}
               placeholder={config?.hasGeminiKey ? '••••••••••••••••••••••••' : 'AIzaSy... (Leave empty to use local engine)'}
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-zinc-500 font-mono"
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-slate-400 font-mono"
             />
           </div>
         </div>
 
         {/* WhatsApp Meta Cloud API */}
-        <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 shadow-xl space-y-4">
-          <h3 className="text-xs font-bold text-white uppercase tracking-wider font-mono">
+        <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs space-y-4">
+          <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider font-mono">
             Meta WhatsApp Cloud API Configuration
           </h3>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="text-xs text-zinc-400 block mb-1">WhatsApp Phone Number ID</label>
+              <label className="text-xs text-slate-600 block mb-1">WhatsApp Phone Number ID</label>
               <input
                 type="text"
                 value={whatsappPhoneId}
                 onChange={e => setWhatsappPhoneId(e.target.value)}
                 placeholder="e.g. 109823487123984"
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-zinc-500 font-mono"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-slate-400 font-mono"
               />
             </div>
 
             <div>
-              <label className="text-xs text-zinc-400 block mb-1">Verify Token (Webhook Challenge)</label>
+              <label className="text-xs text-slate-600 block mb-1">Verify Token (Webhook Challenge)</label>
               <input
                 type="text"
                 value={whatsappVerifyToken}
                 onChange={e => setWhatsappVerifyToken(e.target.value)}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-zinc-500 font-mono"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-slate-400 font-mono"
               />
             </div>
 
             <div className="md:col-span-2">
-              <label className="text-xs text-zinc-400 block mb-1">System User Access Token</label>
+              <label className="text-xs text-slate-600 block mb-1">System User Access Token</label>
               <input
                 type="password"
                 value={whatsappAccessToken}
                 onChange={e => setWhatsappAccessToken(e.target.value)}
                 placeholder={config?.hasWhatsappToken ? '••••••••••••••••••••••••' : 'EAAG...'}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-zinc-500 font-mono"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-slate-400 font-mono"
               />
             </div>
           </div>
@@ -218,7 +211,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ onSaved }) => {
           <button
             type="submit"
             disabled={isSaving}
-            className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-zinc-100 hover:bg-white text-zinc-950 font-bold text-xs shadow-xl transition-all active:scale-95"
+            className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-xs transition-all active:scale-95"
           >
             <Save className="w-4 h-4" />
             <span>{isSaving ? 'Saving...' : 'Save Configuration'}</span>

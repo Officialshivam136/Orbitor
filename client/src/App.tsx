@@ -310,10 +310,10 @@ export function App() {
   const pendingApprovalsCount = approvals.filter(a => a.decision === 'PENDING').length;
 
   return (
-    <div className="min-h-screen bg-[#111217] text-slate-100 flex flex-col font-sans relative selection:bg-slate-200 selection:text-black">
-      {/* Soft Ambient Light Backdrops (Eye-Pleasing Slate/Zinc) */}
-      <div className="fixed top-0 left-1/3 w-[650px] h-[650px] bg-slate-300/[0.03] rounded-full blur-[160px] pointer-events-none -z-10"></div>
-      <div className="fixed bottom-10 right-1/4 w-[550px] h-[550px] bg-indigo-400/[0.03] rounded-full blur-[160px] pointer-events-none -z-10"></div>
+    <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col font-sans relative selection:bg-slate-900 selection:text-white">
+      {/* Soft Ambient Light Backdrops (Neutral Platinum Studio) */}
+      <div className="fixed top-0 left-1/3 w-[650px] h-[650px] bg-slate-200/50 rounded-full blur-[160px] pointer-events-none -z-10"></div>
+      <div className="fixed bottom-10 right-1/4 w-[550px] h-[550px] bg-indigo-100/40 rounded-full blur-[160px] pointer-events-none -z-10"></div>
       <Header
         activeTab={activeTab}
         setActiveTab={setActiveTab}
