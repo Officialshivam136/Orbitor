@@ -24,6 +24,7 @@ export interface InboundMessageEvent {
   text: string;
   externalMessageId?: string;
   metadata?: Record<string, any>;
+  targetTaskId?: string;
 }
 
 export class AgentOrchestrator {
@@ -68,8 +69,16 @@ export class AgentOrchestrator {
 
     // Check if there is an active task awaiting approval or clarification
     const userTasks = store.getTasksByUser(user.id);
-    const pendingApprovalTask = userTasks.find(t => t.status === 'AWAITING_APPROVAL');
-    const needsInputTask = userTasks.find(t => t.status === 'NEEDS_INPUT');
+    let pendingApprovalTask: Task | undefined;
+    if (event.targetTaskId) {
+      pendingApprovalTask = store.getTask(event.targetTaskId);
+    } else {
+      const awaiting = userTasks.filter(t => t.status === 'AWAITING_APPROVAL');
+      pendingApprovalTask = awaiting.length > 0 ? awaiting[0] : undefined;
+    }
+
+    const needsInputTasks = userTasks.filter(t => t.status === 'NEEDS_INPUT');
+    const needsInputTask = needsInputTasks.length > 0 ? needsInputTasks[0] : undefined;
 
     // Run intent classification
     const intentResult = IntentClassifier.classify(event.text, {
@@ -99,7 +108,10 @@ export class AgentOrchestrator {
       'UNSUPPORTED_TASK'
     ].includes(intentResult.intent);
 
-    if (needsInputTask && !isNewExplicitCommand && !intentResult.isApprovalResponse) {
+    if (needsInputTask && isNewExplicitCommand) {
+      needsInputTask.status = 'CANCELLED';
+      store.saveTask(needsInputTask);
+    } else if (needsInputTask && !isNewExplicitCommand && !intentResult.isApprovalResponse) {
       return this.resumeTaskWithClarification(needsInputTask, event.text, event, correlationId);
     }
 
@@ -450,14 +462,41 @@ export class AgentOrchestrator {
     };
     store.saveTask(task);
 
+    const lastStep = task.steps[task.steps.length - 1];
     const summaryText = this.formatTaskCompletionSummary(task);
+
+    let messageType: any = 'TEXT';
+    let messageMetadata: any = undefined;
+
+    // Attach interactive list buttons for flight search results
+    if (task.intent === 'SEARCH_FLIGHTS' && lastStep?.result) {
+      const data = lastStep.result;
+      messageType = 'INTERACTIVE_LIST';
+      messageMetadata = {
+        list: {
+          title: `Flights: ${data.route}`,
+          buttonText: '✈️ Select & Book Flight',
+          sections: [
+            {
+              title: `${data.route} (${data.date})`,
+              rows: (data.flights || []).map((f: any, idx: number) => ({
+                id: `flight_opt_${idx + 1}`,
+                title: `Book ${f.airline} (${f.flightNumber})`,
+                description: `₹${f.totalFareInr} • ${f.departureTime} ➔ ${f.arrivalTime}`
+              }))
+            }
+          ]
+        }
+      };
+    }
 
     const reply = store.saveMessage({
       id: `msg_done_${uuidv4().substring(0, 8)}`,
       conversation_id: event.conversationId,
       direction: 'OUTBOUND',
-      type: 'TEXT',
+      type: messageType,
       content: summaryText,
+      metadata: messageMetadata,
       timestamp: new Date().toISOString()
     });
 
@@ -845,18 +884,21 @@ export class AgentOrchestrator {
     }
 
     if (intent === 'MEMORY_MANAGE') {
+      const isSave = entities.action === 'SAVE';
       return {
-        summary: 'Retrieve user preferences and saved facts.',
+        summary: isSave ? `Save preference: ${entities.value}` : 'Retrieve user preferences and saved facts.',
         risk: 'LOW',
         side_effects: ['None'],
         steps: [
           {
             step_number: 1,
-            tool_name: 'memory_list',
-            description: 'List memory facts',
+            tool_name: isSave ? 'memory_store' : 'memory_list',
+            description: isSave ? `Store preference: ${entities.value}` : 'List memory facts',
             risk_level: 'LOW',
             requires_approval: false,
-            input_params: {}
+            input_params: isSave
+              ? { key: entities.key || 'user_preference', value: entities.value, category: entities.category || 'PREFERENCE' }
+              : {}
           }
         ]
       };
@@ -1175,7 +1217,11 @@ export class AgentOrchestrator {
     }
 
     if (task.intent === 'MEMORY_MANAGE' && lastStep?.result) {
-      const memories = lastStep.result.memories;
+      if (lastStep.result.value || lastStep.result.message) {
+        return `🧠 *Preference Saved to Memory:*\n\n"${lastStep.result.value || lastStep.result.message}"\n\n_Orbit will automatically apply this preference to future tasks. You can view or delete facts anytime under Memory & Privacy._`;
+      }
+      const memories = lastStep.result.memories || [];
+      if (memories.length === 0) return '🧠 You have no stored preferences yet.';
       let text = `🧠 *Your Stored Preferences & Facts:*\n\n`;
       memories.forEach((m: any) => {
         text += `• [${m.category}] *${m.key}:* ${m.value}\n`;
@@ -1197,6 +1243,21 @@ export class AgentOrchestrator {
       });
       text += `👉 *To Book:* Reply *"Book IndiGo"* or *"Book Option 1"* to lock your seat, verify fare breakdown, and generate your confirmed PNR ticket!`;
       return text;
+    }
+
+    if (task.intent === 'GENERAL_CHAT') {
+      return (
+        `👋 Hi Alex! I am *Project Orbit*, your autonomous executive AI assistant.\n\n` +
+        `Here is what you can ask me to do across your connected smartphone apps:\n` +
+        `✈️ *Skyscanner Flights:* "Find flights from Delhi to Mumbai this evening" or "Book IndiGo flight"\n` +
+        `⚡ *Zepto & Blinkit:* "Order 2 packets of milk and brown bread from Zepto"\n` +
+        `🎟️ *BookMyShow:* "Book 2 tickets for Interstellar today at 4:00 PM"\n` +
+        `✉️ *Google Workspace:* "Draft a follow-up email to the vendor about the quote"\n` +
+        `📅 *Google Calendar:* "Schedule a meeting with Sarah tomorrow at 3pm"\n` +
+        `⏰ *Reminders:* "Remind me tomorrow at 10 to call the accountant" or "Show my reminders"\n` +
+        `🧠 *Memory:* "Remember that I prefer aisle seats" or "What do you remember about me"\n\n` +
+        `🛡️ All real-world actions are previewed and gated behind your explicit cryptographic approval.`
+      );
     }
 
     return `✅ Task completed successfully.`;

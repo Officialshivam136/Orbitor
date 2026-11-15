@@ -10,7 +10,8 @@ export type EventType =
   | 'APPROVAL_DECIDED'
   | 'REMINDER_UPDATED'
   | 'AUDIT_LOG_ENTRY'
-  | 'INTEGRATION_STATUS_CHANGED';
+  | 'INTEGRATION_STATUS_CHANGED'
+  | 'CONVERSATION_RESET';
 
 export interface SystemEvent {
   type: EventType;

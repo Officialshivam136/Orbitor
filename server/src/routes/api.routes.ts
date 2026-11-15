@@ -329,7 +329,8 @@ apiRouter.post('/approvals/:id/decide', async (req: Request, res: Response) => {
     userId: DEMO_USER_ID,
     conversationId: convId,
     channel: 'web_simulator',
-    text: decision === 'APPROVE' ? 'approve' : 'deny'
+    text: decision === 'APPROVE' ? 'approve' : 'deny',
+    targetTaskId: task?.id
   });
 
   res.json({ success: true, result, approval: store.getApproval(approval.id) });
@@ -342,30 +343,36 @@ apiRouter.get('/messages', (req: Request, res: Response) => {
 });
 
 apiRouter.post('/messages/send', async (req: Request, res: Response) => {
-  const { text } = req.body;
-  if (!text || typeof text !== 'string') {
-    return res.status(400).json({ error: 'Message text is required' });
+  try {
+    const { text } = req.body;
+    if (!text || typeof text !== 'string') {
+      return res.status(400).json({ error: 'Message text is required' });
+    }
+
+    const result = await AgentOrchestrator.handleInboundMessage({
+      userId: DEMO_USER_ID,
+      conversationId: DEMO_CONVERSATION_ID,
+      channel: 'web_simulator',
+      text
+    });
+
+    res.json({ success: true, result });
+  } catch (err: any) {
+    console.error('Error handling message send:', err);
+    res.status(500).json({ error: err.message || 'Internal server error processing message' });
   }
-
-  const result = await AgentOrchestrator.handleInboundMessage({
-    userId: DEMO_USER_ID,
-    conversationId: DEMO_CONVERSATION_ID,
-    channel: 'web_simulator',
-    text
-  });
-
-  res.json({ success: true, result });
 });
 
 apiRouter.post('/messages/reset', (req: Request, res: Response) => {
-  // Clear conversation messages and re-seed welcome
+  // Clear conversation messages and cancel pending approvals
+  store.clearConversation(DEMO_CONVERSATION_ID, DEMO_USER_ID);
   const now = new Date().toISOString();
   store.saveMessage({
     id: `msg_welcome_${Date.now()}`,
     conversation_id: DEMO_CONVERSATION_ID,
     direction: 'OUTBOUND',
     type: 'TEXT',
-    content: '👋 Hi Alex! Conversation reset. What would you like help with?',
+    content: '👋 Hi Alex! Conversation reset. What would you like help with today? (Flights, Quick-Commerce, Movies, Emails, Calendar, Reminders)',
     timestamp: now
   });
   res.json({ success: true });

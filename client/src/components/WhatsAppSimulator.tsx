@@ -251,21 +251,24 @@ export const WhatsAppSimulator: React.FC<WhatsAppSimulatorProps> = ({
     }
 
     // 2. Flight Boarding Pass detection
-    if (content.includes('6E-DELBOM-') || (content.includes('Skyscanner') && content.includes('CONFIRMED')) || content.includes('PNR: 6E-')) {
-      const flightMatch = content.match(/6E-DELBOM-[A-Z0-9]+/);
+    if (content.includes('6E-') || content.includes('AI-') || content.includes('UK-') || (content.includes('Skyscanner') && content.includes('CONFIRMED')) || content.includes('Confirmed PNR')) {
+      const flightMatch = content.match(/(?:6E|AI|UK)-[A-Z0-9]+-\d+/);
       const id = flightMatch ? flightMatch[0] : '6E-DELBOM-8921';
+      const routeMatch = content.match(/Route:\*\s*([A-Za-z0-9\s\(\)]+)\s*➔\s*([A-Za-z0-9\s\(\)]+)/);
+      const origin = routeMatch ? routeMatch[1].trim() : 'Delhi (DEL T1D)';
+      const destination = routeMatch ? routeMatch[2].trim() : 'Mumbai (BOM T2)';
       return {
         type: 'FLIGHT',
-        title: 'IndiGo 6E-205 • DEL ➔ BOM',
-        subtitle: 'Terminal 3 ➔ Terminal 2 (Express)',
+        title: `IndiGo 6E-2045 • ${origin.slice(0, 3)} ➔ ${destination.slice(0, 3)}`,
+        subtitle: `${origin} ➔ ${destination}`,
         referenceId: id,
-        itemsOrSeats: 'Seat 14D (Window)',
-        totalPaid: '4,850',
+        itemsOrSeats: 'Seat 14D (Aisle)',
+        totalPaid: '6,464',
         details: {
-          'Origin': 'Delhi (DEL T3)',
-          'Destination': 'Mumbai (BOM T2)',
-          'Departure': '18:15 Today',
-          'Flight & Gate': 'IndiGo 6E-205 • Gate 22B',
+          'Origin': origin,
+          'Destination': destination,
+          'Departure': '06:30 PM Today',
+          'Flight & Gate': 'IndiGo 6E-2045 • Gate 22B',
           'Fare Class': 'Economy Saver (Carry-on 7kg)'
         },
         barcodeOrQr: `BARCODE_${id}`
@@ -634,19 +637,19 @@ export const WhatsAppSimulator: React.FC<WhatsAppSimulatorProps> = ({
 
               {/* Skyscanner Flight Search */}
               <button
-                onClick={() => handleQuickPrompt('I need to rush from Delhi to Mumbai today evening. Show me the flights.')}
+                onClick={() => handleQuickPrompt('can you able to find out the details of the flight from Delhi to Mumbai this evening?')}
                 className="w-full text-left p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100/90 border border-slate-200 transition-all group hover:border-slate-300 shadow-2xs"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-slate-900 font-bold text-xs flex items-center gap-1.5">
-                    <span>✈️ Skyscanner: Rush Delhi ➔ Mumbai</span>
+                    <span>✈️ Skyscanner: Delhi ➔ Mumbai Flights</span>
                   </span>
                   <span className="text-[9px] uppercase font-bold text-slate-700 bg-white px-2 py-0.5 rounded-md border border-slate-200 shadow-2xs">
                     Mobility
                   </span>
                 </div>
-                <div className="text-[11px] text-slate-500 mt-1.5 line-clamp-2">
-                  "I need to rush from Delhi to Mumbai today evening. Show me the flights."
+                <div className="text-[11px] text-slate-500 mt-1.5 line-clamp-2 font-mono">
+                  "can you able to find out the details of the flight from Delhi to Mumbai this evening?"
                 </div>
               </button>
 

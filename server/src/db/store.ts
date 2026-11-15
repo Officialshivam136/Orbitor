@@ -186,6 +186,33 @@ class Store {
       .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
   }
 
+  clearConversation(conversationId: string, userId: string = 'usr_orbit_demo_01') {
+    // 1. Clear messages in this conversation
+    Object.keys(this.data.messages).forEach(mid => {
+      if (this.data.messages[mid].conversation_id === conversationId) {
+        delete this.data.messages[mid];
+      }
+    });
+
+    // 2. Cancel any pending approval or input tasks
+    Object.values(this.data.tasks).forEach(t => {
+      if (t.user_id === userId && (t.status === 'AWAITING_APPROVAL' || t.status === 'NEEDS_INPUT' || t.status === 'RUNNING')) {
+        t.status = 'CANCELLED';
+      }
+    });
+
+    // 3. Mark any pending approvals as CANCELLED
+    Object.values(this.data.approvals).forEach(a => {
+      if (a.user_id === userId && a.decision === 'PENDING') {
+        a.decision = 'CANCELLED';
+        a.used = true;
+      }
+    });
+
+    this.save();
+    eventBus.broadcast('CONVERSATION_RESET', { conversationId, userId });
+  }
+
   saveMessage(msg: Message): Message {
     this.data.messages[msg.id] = msg;
     const conv = this.data.conversations[msg.conversation_id];

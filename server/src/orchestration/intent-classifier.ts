@@ -111,8 +111,8 @@ export class IntentClassifier {
 
     // 2b. Movie Ticketing Request (BookMyShow / District)
     if (
-      (lower.includes('movie') || lower.includes('bookmyshow') || lower.includes('district') || lower.includes('cinema') || lower.includes('show')) &&
-      (lower.includes('book') || lower.includes('slot') || lower.includes('seats') || lower.includes('ticket') || lower.includes('get me'))
+      (lower.includes('movie') || lower.includes('cinema') || lower.includes('theatre') || lower.includes('film') || lower.includes('show') || lower.includes('bookmyshow') || lower.includes('district') || lower.includes('tickets for') || lower.includes('ticket for') || lower.includes('tickets to') || lower.includes('ticket to')) &&
+      (lower.includes('book') || lower.includes('slot') || lower.includes('seats') || lower.includes('ticket') || lower.includes('tickets') || lower.includes('watch') || lower.includes('get me') || lower.includes('reserve'))
     ) {
       let time = '04:00 PM';
       if (lower.includes('4:00') || lower.includes('4 pm') || lower.includes('4pm') || lower.includes('4:00 pm')) {
@@ -150,8 +150,9 @@ export class IntentClassifier {
     if (
       lower.includes('zepto') ||
       lower.includes('blinkit') ||
+      lower.includes('instamart') ||
       ((lower.includes('order') || lower.includes('buy') || lower.includes('deliver') || lower.includes('get')) &&
-       (lower.includes('milk') || lower.includes('bread') || lower.includes('grocery') || lower.includes('groceries') || lower.includes('eggs')))
+       (lower.includes('milk') || lower.includes('bread') || lower.includes('grocery') || lower.includes('groceries') || lower.includes('eggs') || lower.includes('butter') || lower.includes('dark store')))
     ) {
       const platform = lower.includes('blinkit') ? 'Blinkit' : 'Zepto';
       return {
@@ -167,18 +168,140 @@ export class IntentClassifier {
       };
     }
 
-    // 2d. Flight Search (Skyscanner & Live Flights)
-    if (
-      (lower.includes('flight') || lower.includes('skyscanner') || lower.includes('fly to') || lower.includes('rush from')) &&
-      (lower.includes('delhi') || lower.includes('mumbai') || lower.includes('show') || lower.includes('search') || lower.includes('rush') || lower.includes('evening') || lower.includes('today')) &&
-      !lower.startsWith('book the')
-    ) {
+    // 2d. Flight Booking Selection (Explicit Booking / Holding Seat)
+    const isFlightBooking =
+      (lower.startsWith('book') || lower.startsWith('confirm flight') || lower.includes('option 1') || lower.includes('option 2') || lower.includes('option 3') || lower.includes('reserve flight') || lower.includes('first flight')) &&
+      (lower.includes('flight') || lower.includes('indigo') || lower.includes('air india') || lower.includes('vistara') || lower.includes('6e-2045') || lower.includes('ai-805') || lower.includes('uk-995') || lower.includes('option'));
+
+    if (isFlightBooking) {
+      let flightNumber = '6E-2045';
+      if (lower.includes('ai-805') || lower.includes('air india') || lower.includes('option 2') || lower.includes('second flight')) flightNumber = 'AI-805';
+      else if (lower.includes('uk-995') || lower.includes('vistara') || lower.includes('option 3') || lower.includes('third flight')) flightNumber = 'UK-995';
+
+      return {
+        intent: 'BOOK_FLIGHT',
+        confidence: 0.96,
+        riskCategory: 'HIGH',
+        entities: {
+          flightNumber,
+          passengerName: 'Alex Mercer',
+          platform: 'Skyscanner'
+        },
+        missingFields: []
+      };
+    }
+
+    // 2e. Flight Search (Skyscanner & Multi-Carrier Fares)
+    const isFlightSearch =
+      lower.includes('flight') ||
+      lower.includes('flights') ||
+      lower.includes('fly to') ||
+      lower.includes('fly from') ||
+      lower.includes('rush from') ||
+      lower.includes('skyscanner') ||
+      lower.includes('airfare') ||
+      lower.includes('airfares') ||
+      lower.includes('air ticket') ||
+      lower.includes('air tickets') ||
+      lower.includes('plane ticket') ||
+      lower.includes('plane tickets') ||
+      lower.includes('airline ticket') ||
+      lower.includes('airline tickets');
+
+    if (isFlightSearch) {
+      const cityMap: Record<string, string> = {
+        'delhi': 'DEL',
+        'new delhi': 'DEL',
+        'del': 'DEL',
+        'mumbai': 'BOM',
+        'bombay': 'BOM',
+        'bom': 'BOM',
+        'bangalore': 'BLR',
+        'bengaluru': 'BLR',
+        'blr': 'BLR',
+        'kolkata': 'CCU',
+        'calcutta': 'CCU',
+        'ccu': 'CCU',
+        'chennai': 'MAA',
+        'madras': 'MAA',
+        'maa': 'MAA',
+        'hyderabad': 'HYD',
+        'hyd': 'HYD',
+        'goa': 'GOI',
+        'dabolim': 'GOI',
+        'mopa': 'GOI',
+        'goi': 'GOI',
+        'pune': 'PNQ',
+        'pnq': 'PNQ',
+        'ahmedabad': 'AMD',
+        'amd': 'AMD',
+        'jaipur': 'JAI',
+        'jai': 'JAI',
+        'kochi': 'COK',
+        'cochin': 'COK',
+        'cok': 'COK',
+        'lucknow': 'LKO',
+        'lko': 'LKO',
+        'chandigarh': 'IXC',
+        'ixc': 'IXC'
+      };
+
       let origin = 'DEL';
       let destination = 'BOM';
-      if (lower.includes('delhi') && lower.includes('mumbai')) {
-        origin = 'DEL';
-        destination = 'BOM';
+
+      // Route extraction with regex patterns
+      const fromToMatch = lower.match(/(?:from|departing|depart|rush from)\s+([a-zA-Z\s]+?)\s+(?:to|arriving|arrive|in)\s+([a-zA-Z\s]+?)(?:\s+(?:this|today|tomorrow|in|on|at)|$)/i);
+      const toFromMatch = lower.match(/(?:to|arrive in)\s+([a-zA-Z\s]+?)\s+(?:from)\s+([a-zA-Z\s]+?)(?:\s+(?:this|today|tomorrow|in|on|at)|$)/i);
+      const directToMatch = lower.match(/(?:to|heading to|fly to)\s+([a-zA-Z\s]+?)(?:\s+(?:this|today|tomorrow|in|on|at|flight|flights)|$)/i);
+
+      if (fromToMatch) {
+        const fromPart = fromToMatch[1].trim().toLowerCase();
+        const toPart = fromToMatch[2].trim().toLowerCase();
+        for (const [name, code] of Object.entries(cityMap)) {
+          if (fromPart.includes(name)) origin = code;
+          if (toPart.includes(name)) destination = code;
+        }
+      } else if (toFromMatch) {
+        const toPart = toFromMatch[1].trim().toLowerCase();
+        const fromPart = toFromMatch[2].trim().toLowerCase();
+        for (const [name, code] of Object.entries(cityMap)) {
+          if (toPart.includes(name)) destination = code;
+          if (fromPart.includes(name)) origin = code;
+        }
+      } else if (directToMatch) {
+        const toPart = directToMatch[1].trim().toLowerCase();
+        for (const [name, code] of Object.entries(cityMap)) {
+          if (toPart.includes(name)) destination = code;
+        }
+      } else {
+        // Search city names in text
+        const foundCities: { name: string; code: string; index: number }[] = [];
+        for (const [name, code] of Object.entries(cityMap)) {
+          const idx = lower.indexOf(name);
+          if (idx !== -1) {
+            foundCities.push({ name, code, index: idx });
+          }
+        }
+        foundCities.sort((a, b) => a.index - b.index);
+        if (foundCities.length >= 2) {
+          origin = foundCities[0].code;
+          destination = foundCities[1].code;
+        } else if (foundCities.length === 1) {
+          if (foundCities[0].code === 'DEL') {
+            destination = 'BOM';
+          } else {
+            destination = foundCities[0].code;
+            origin = 'DEL';
+          }
+        }
       }
+
+      // Detect time of day
+      let timeOfDay = 'evening';
+      if (lower.includes('morning')) timeOfDay = 'morning';
+      else if (lower.includes('afternoon')) timeOfDay = 'afternoon';
+      else if (lower.includes('night') || lower.includes('late')) timeOfDay = 'night';
+
       return {
         intent: 'SEARCH_FLIGHTS',
         confidence: 0.95,
@@ -186,30 +309,8 @@ export class IntentClassifier {
         entities: {
           origin,
           destination,
-          date: 'today',
-          timeOfDay: 'evening',
-          platform: 'Skyscanner'
-        },
-        missingFields: []
-      };
-    }
-
-    // 2e. Flight Booking Selection
-    if (
-      (lower.startsWith('book') || lower.includes('confirm flight') || lower.includes('option 1') || lower.includes('indigo') || lower.includes('6e-2045') || lower.includes('first flight')) &&
-      (lower.includes('flight') || lower.includes('indigo') || lower.includes('air india') || lower.includes('vistara') || lower.includes('6e-2045') || lower.includes('option'))
-    ) {
-      let flightNumber = '6E-2045';
-      if (lower.includes('ai-805') || lower.includes('air india')) flightNumber = 'AI-805';
-      else if (lower.includes('uk-995') || lower.includes('vistara')) flightNumber = 'UK-995';
-
-      return {
-        intent: 'BOOK_FLIGHT',
-        confidence: 0.95,
-        riskCategory: 'HIGH',
-        entities: {
-          flightNumber,
-          passengerName: 'Alex Mercer',
+          date: lower.includes('tomorrow') ? 'tomorrow' : 'today',
+          timeOfDay,
           platform: 'Skyscanner'
         },
         missingFields: []
@@ -237,8 +338,11 @@ export class IntentClassifier {
 
     // 4. Journey A: Draft an email
     if (
-      lower.includes('draft') && (lower.includes('email') || lower.includes('follow-up') || lower.includes('follow up') || lower.includes('quote') || lower.includes('vendor')) ||
-      (lower.includes('email') && (lower.includes('vendor') || lower.includes('quote') || lower.includes('write')))
+      (lower.includes('draft') || lower.includes('write')) && (lower.includes('email') || lower.includes('follow-up') || lower.includes('follow up') || lower.includes('reply') || lower.includes('quote') || lower.includes('vendor') || lower.includes('mail')) ||
+      (lower.includes('email') && (lower.includes('vendor') || lower.includes('quote') || lower.includes('write') || lower.includes('send') || lower.includes('draft'))) ||
+      lower.startsWith('draft a reply') ||
+      lower === 'draft reply' ||
+      lower.includes('reply to the vendor')
     ) {
       const hasVendor = lower.includes('vendor') || lower.includes('sarah') || lower.includes('supplier');
       const hasTopic = lower.includes('quote') || lower.includes('proposal') || lower.includes('invoice') || lower.includes('meeting');
@@ -246,7 +350,7 @@ export class IntentClassifier {
       const missingFields: string[] = [];
       let clarificationQuestion: string | undefined;
 
-      if (!hasVendor && !hasTopic && !lower.includes('to:')) {
+      if (!hasVendor && !hasTopic && !lower.includes('to:') && !lower.includes('reply')) {
         missingFields.push('recipient_or_vendor');
         clarificationQuestion = 'Which vendor or contact would you like me to draft an email to?';
       }
@@ -271,7 +375,8 @@ export class IntentClassifier {
       lower.includes('calendar') ||
       lower.includes('meeting') ||
       lower.includes('book a sync') ||
-      lower.includes('set up a call')
+      lower.includes('set up a call') ||
+      lower.includes('set up a meeting')
     ) {
       const missingFields: string[] = [];
       let targetDate: string = 'tomorrow';
@@ -281,6 +386,7 @@ export class IntentClassifier {
       // Entity extraction
       if (lower.includes('sarah')) attendee = 'sarah@example.com';
       else if (lower.includes('david')) attendee = 'david@example.com';
+      else if (lower.includes('alex')) attendee = 'alex@example.com';
 
       const hasTime = lower.includes('pm') || lower.includes('am') || lower.includes('at ') || lower.includes('tomorrow');
       if (!hasTime) {
@@ -334,8 +440,14 @@ export class IntentClassifier {
       };
     }
 
-    // 7. Journey D: Reminders Management first
-    if ((lower.includes('list') && lower.includes('reminder')) || lower.includes('show reminders') || lower === 'my reminders' || lower === 'reminders') {
+    // 7. Journey D: Reminders Management
+    if (
+      (lower.includes('reminder') || lower.includes('reminders')) &&
+      (lower.includes('list') || lower.includes('show') || lower.includes('what are') || lower.includes('view') || lower.includes('all') || lower.includes('my') || lower.includes('check') || lower === 'reminders' || lower === 'my reminders') &&
+      !lower.startsWith('remind me to') &&
+      !lower.startsWith('set a reminder') &&
+      !lower.startsWith('create a reminder')
+    ) {
       return {
         intent: 'REMINDER_LIST',
         confidence: 0.95,
@@ -355,7 +467,7 @@ export class IntentClassifier {
       };
     }
 
-    if (lower.includes('cancel reminder') || lower.includes('delete reminder')) {
+    if (lower.includes('cancel reminder') || lower.includes('delete reminder') || lower.includes('clear reminder')) {
       return {
         intent: 'REMINDER_CANCEL',
         confidence: 0.9,
@@ -398,12 +510,39 @@ export class IntentClassifier {
     }
 
     // 8. Memory / Preferences
-    if (lower.includes('what do you remember') || lower.includes('show my memory') || lower.includes('my preferences')) {
+    if (
+      lower.includes('what do you remember') ||
+      lower.includes('show my memory') ||
+      lower.includes('my preferences') ||
+      lower.includes('what do you know about me') ||
+      lower.includes('list memories')
+    ) {
       return {
         intent: 'MEMORY_MANAGE',
         confidence: 0.92,
         riskCategory: 'LOW',
         entities: { action: 'LIST' },
+        missingFields: []
+      };
+    }
+
+    if (
+      lower.startsWith('remember that') ||
+      lower.startsWith('remember:') ||
+      lower.startsWith('note that') ||
+      lower.includes('my preference is')
+    ) {
+      const fact = raw.replace(/^(please\s+)?(remember\s+that|remember:|note\s+that)\s+/i, '').trim();
+      return {
+        intent: 'MEMORY_MANAGE',
+        confidence: 0.95,
+        riskCategory: 'LOW',
+        entities: {
+          action: 'SAVE',
+          key: 'user_preference',
+          value: fact,
+          category: 'PREFERENCE'
+        },
         missingFields: []
       };
     }
