@@ -10,6 +10,11 @@ export const DEMO_CONVERSATION_ID = 'conv_orbit_demo_01';
 export function initializeDatabase() {
   let existingUser = store.getUser(DEMO_USER_ID);
 
+  if (existingUser && existingUser.wallet_balance_inr === undefined) {
+    existingUser.wallet_balance_inr = 1500;
+    store.saveUser(existingUser);
+  }
+
   if (!existingUser) {
     const phoneHash = crypto.createHash('sha256').update(DEMO_USER_PHONE).digest('hex');
     const now = new Date().toISOString();
@@ -21,6 +26,7 @@ export function initializeDatabase() {
       locale: 'en-US',
       timezone: 'America/New_York',
       status: 'ACTIVE',
+      wallet_balance_inr: 1500, // BookMyShow / District Wallet Balance (₹1,500)
       created_at: now,
       updated_at: now
     };

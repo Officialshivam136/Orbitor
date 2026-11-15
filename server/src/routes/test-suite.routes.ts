@@ -393,6 +393,115 @@ testSuiteRouter.post('/run', async (req: Request, res: Response) => {
     });
   }
 
+  // --- Test 9: BookMyShow Movie Booking with Wallet Balance (Auto-Debit) ---
+  const t9Start = Date.now();
+  try {
+    const user = store.getUser(DEMO_USER_ID);
+    if (user) {
+      user.wallet_balance_inr = 1500; // Has sufficient balance
+      store.saveUser(user);
+    }
+
+    const step1 = await AgentOrchestrator.handleInboundMessage({
+      userId: DEMO_USER_ID,
+      conversationId: DEMO_CONVERSATION_ID,
+      channel: 'web_simulator',
+      text: 'Book movie slot for me for the today at 4:00 PM of any show.'
+    });
+
+    const isAwaitingApproval = step1.task?.status === 'AWAITING_APPROVAL';
+    const hasSeats = step1.replyMessage.content.includes('Seats');
+    const hasWallet = step1.replyMessage.content.includes('BookMyShow Account Balance') || step1.replyMessage.content.includes('Wallet');
+
+    let bookedOk = false;
+    if (isAwaitingApproval && step1.task) {
+      const step2 = await AgentOrchestrator.handleInboundMessage({
+        userId: DEMO_USER_ID,
+        conversationId: DEMO_CONVERSATION_ID,
+        channel: 'web_simulator',
+        text: 'approve'
+      });
+      bookedOk = step2.task?.status === 'COMPLETED' && !!step2.task?.verification_details?.provider_response_id;
+    }
+
+    results.push({
+      id: 'TC-09',
+      category: 'Ticketing & Payments',
+      name: 'BookMyShow: Movie Booking with Wallet Balance Auto-Debit',
+      description: 'Searches 4PM showtimes, holds seats, verifies wallet balance >= ₹913, auto-debits wallet on confirmation.',
+      passed: isAwaitingApproval && hasSeats && hasWallet && bookedOk,
+      durationMs: Date.now() - t9Start,
+      details: `Seats confirmed in preview: ${hasSeats}, Wallet auto-debit: ${hasWallet}, Booking verified: ${bookedOk}`
+    });
+  } catch (err: any) {
+    results.push({
+      id: 'TC-09',
+      category: 'Ticketing & Payments',
+      name: 'BookMyShow: Wallet Flow',
+      description: 'Movie ticket booking with wallet balance',
+      passed: false,
+      durationMs: Date.now() - t9Start,
+      details: err.message
+    });
+  }
+
+  // --- Test 10: BookMyShow Movie Booking with Zero Balance -> Payment Gateway Initiation ---
+  const t10Start = Date.now();
+  try {
+    const user = store.getUser(DEMO_USER_ID);
+    if (user) {
+      user.wallet_balance_inr = 0; // ZERO balance forces payment gateway flow
+      store.saveUser(user);
+    }
+
+    const step1 = await AgentOrchestrator.handleInboundMessage({
+      userId: DEMO_USER_ID,
+      conversationId: DEMO_CONVERSATION_ID,
+      channel: 'web_simulator',
+      text: 'Book movie slot for me for the today at 4:00 PM of any show.'
+    });
+
+    const isAwaitingApproval = step1.task?.status === 'AWAITING_APPROVAL';
+    const initiatesGateway = step1.replyMessage.content.includes('Payment Gateway UPI Initiation') || step1.replyMessage.content.includes('PIN');
+
+    let gatewayConfirmed = false;
+    if (isAwaitingApproval && step1.task) {
+      const step2 = await AgentOrchestrator.handleInboundMessage({
+        userId: DEMO_USER_ID,
+        conversationId: DEMO_CONVERSATION_ID,
+        channel: 'web_simulator',
+        text: 'approve'
+      });
+      gatewayConfirmed = step2.task?.status === 'COMPLETED' && !!step2.task?.verification_details?.provider_response_id;
+    }
+
+    // Reset user balance back to 1500
+    if (user) {
+      user.wallet_balance_inr = 1500;
+      store.saveUser(user);
+    }
+
+    results.push({
+      id: 'TC-10',
+      category: 'Ticketing & Payments',
+      name: 'BookMyShow: Insufficient Balance -> Payment Gateway UPI & PIN Initiation',
+      description: 'Zero wallet balance triggers Payment Gateway UPI initiation session and confirms booking upon authorization.',
+      passed: isAwaitingApproval && initiatesGateway && gatewayConfirmed,
+      durationMs: Date.now() - t10Start,
+      details: `Initiates gateway: ${initiatesGateway}, Payment gateway approved: ${gatewayConfirmed}`
+    });
+  } catch (err: any) {
+    results.push({
+      id: 'TC-10',
+      category: 'Ticketing & Payments',
+      name: 'BookMyShow: Gateway Flow',
+      description: 'Payment gateway initiation test',
+      passed: false,
+      durationMs: Date.now() - t10Start,
+      details: err.message
+    });
+  }
+
   const allPassed = results.every(r => r.passed);
 
   res.json({

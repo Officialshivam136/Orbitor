@@ -17,6 +17,7 @@ import './tools/research.js';
 import './tools/reminders.js';
 import './tools/memory.js';
 import './tools/document.js';
+import './tools/ticketing.js';
 
 // Load environment variables
 dotenv.config();

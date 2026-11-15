@@ -108,6 +108,28 @@ export interface Approval {
   decided_by_channel?: string;
 }
 
+export interface MovieBooking {
+  id: string;
+  user_id: string;
+  task_id: string;
+  movie_title: string;
+  cinema_name: string;
+  audi_number: string;
+  show_time: string;
+  date: string;
+  language_format: string;
+  seats: string[];
+  tier: string;
+  ticket_amount_inr: number;
+  convenience_fee_inr: number;
+  total_amount_inr: number;
+  payment_method: 'WALLET_BALANCE' | 'PAYMENT_GATEWAY_UPI';
+  payment_status: 'PENDING_CONFIRMATION' | 'GATEWAY_PIN_REQUIRED' | 'PAID' | 'FAILED';
+  provider_booking_id: string;
+  qr_code_ref: string;
+  created_at: string;
+}
+
 export interface Reminder {
   id: string;
   user_id: string;

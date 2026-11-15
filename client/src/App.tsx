@@ -21,6 +21,7 @@ export function App() {
   const [memories, setMemories] = useState<MemoryItem[]>([]);
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
   const [isPaused, setIsPaused] = useState(false);
+  const [walletBalance, setWalletBalance] = useState<number>(1500);
   const [isLoading, setIsLoading] = useState(false);
 
   const fetchData = useCallback(async () => {
@@ -54,6 +55,9 @@ export function App() {
       if (auditRes.success) setAuditEvents(auditRes.events);
       if (userRes.success && userRes.user) {
         setIsPaused(userRes.user.status === 'PAUSED');
+        if (typeof userRes.user.wallet_balance_inr === 'number') {
+          setWalletBalance(userRes.user.wallet_balance_inr);
+        }
       }
     } catch (err) {
       console.error('Error fetching dashboard state:', err);
@@ -292,6 +296,20 @@ export function App() {
     }
   };
 
+  const handleSetWalletBalance = async (balance: number) => {
+    try {
+      await fetch('/api/user/wallet-balance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ balance })
+      });
+      setWalletBalance(balance);
+      await fetchData();
+    } catch (err) {
+      console.error('Failed to update wallet balance:', err);
+    }
+  };
+
   const pendingApprovalsCount = approvals.filter(a => a.decision === 'PENDING').length;
 
   return (
@@ -315,6 +333,8 @@ export function App() {
             onReset={handleResetConversation}
             onUploadAudio={handleUploadAudio}
             onUploadFile={handleUploadFile}
+            walletBalance={walletBalance}
+            onSetWalletBalance={handleSetWalletBalance}
           />
         )}
 

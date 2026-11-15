@@ -91,6 +91,7 @@ export class AgentOrchestrator {
       'REMINDER_SNOOZE',
       'REMINDER_CANCEL',
       'MEMORY_MANAGE',
+      'BOOK_MOVIE_TICKETS',
       'UNSUPPORTED_TASK'
     ].includes(intentResult.intent);
 
@@ -348,6 +349,36 @@ export class AgentOrchestrator {
         task.steps[i + 1].input_params.body = execResult.data.body;
         task.steps[i + 1].input_params.idempotencyKey = `idem_${task.id}_email_send`;
       }
+      if (step.tool_name === 'movie_search_shows' && task.steps[i + 1]) {
+        const d = execResult.data;
+        task.steps[i + 1].input_params = {
+          ...task.steps[i + 1].input_params,
+          showId: d.showId,
+          movieTitle: d.movieTitle,
+          cinemaName: d.cinemaName,
+          showTime: d.showTime,
+          seats: d.selectedSeats.join(', '),
+          tier: d.selectedTier,
+          totalAmount: d.pricing.totalAmount,
+          walletBalance: d.paymentAvailability.walletBalance,
+          canPayFromWallet: d.paymentAvailability.canPayFromWallet
+        };
+        if (task.steps[i + 2]) {
+          task.steps[i + 2].input_params = {
+            ...task.steps[i + 2].input_params,
+            showId: d.showId,
+            movieTitle: d.movieTitle,
+            cinemaName: d.cinemaName,
+            showTime: d.showTime,
+            seats: d.selectedSeats.join(', '),
+            tier: d.selectedTier,
+            totalAmount: d.pricing.totalAmount,
+            walletBalance: d.paymentAvailability.walletBalance,
+            canPayFromWallet: d.paymentAvailability.canPayFromWallet,
+            idempotencyKey: `idem_${task.id}_movie_booking`
+          };
+        }
+      }
     }
 
     // All steps executed without approval required (e.g. Web Research or Reminder)
@@ -522,6 +553,21 @@ export class AgentOrchestrator {
         `👥 *Attendees:* ${execResult.data.attendees.join(', ')}\n` +
         `🔗 *Calendar Link:* ${execResult.data.calendarLink}\n` +
         `🆔 *Provider Event ID:* \`${execResult.provider_reference}\``;
+    } else if (currentStep.tool_name === 'movie_process_payment_and_confirm') {
+      const d = execResult.data;
+      const isWallet = d.paymentMethod === 'WALLET_BALANCE';
+      completionText =
+        `🎟️ *Movie Tickets Confirmed on BookMyShow!*\n\n` +
+        `🎬 *Movie:* ${d.movieTitle}\n` +
+        `📍 *Cinema:* ${d.cinemaName}\n` +
+        `🕒 *Showtime:* ${d.showTime}\n` +
+        `🚪 *Audi / Screen:* ${d.audiNumber}\n` +
+        `💺 *Seats:* ${d.seats}\n` +
+        `💰 *Billing:* ₹${d.totalPaid} (${isWallet ? 'Paid via BookMyShow Wallet' : 'Paid via UPI Gateway'})\n` +
+        (isWallet ? `💳 *Remaining Account Balance:* ₹${d.remainingWalletBalance}\n` : `🔐 *Payment Authorization:* UPI PIN Verified\n`) +
+        `🆔 *Booking ID:* \`${d.bookingId}\`\n` +
+        `📱 *M-Ticket Reference:* \`${d.qrCode}\`\n\n` +
+        `🍿 Enjoy your movie! Your digital ticket barcode has been saved to your BookMyShow account.`;
     } else {
       completionText = `✅ Action executed and verified by provider (${execResult.provider_reference}).`;
     }
@@ -728,6 +774,44 @@ export class AgentOrchestrator {
       };
     }
 
+    if (intent === 'BOOK_MOVIE_TICKETS') {
+      return {
+        summary: `Search BookMyShow for top shows today around ${entities.time || '4:00 PM'}, reserve optimal seats, confirm billing, and execute payment upon user confirmation.`,
+        risk: 'HIGH',
+        side_effects: ['Purchases movie tickets and charges account balance or payment gateway'],
+        steps: [
+          {
+            step_number: 1,
+            tool_name: 'movie_search_shows',
+            description: `Search live shows on BookMyShow for ${entities.movieTitle || 'top shows'} around ${entities.time || '4:00 PM'}`,
+            risk_level: 'LOW',
+            requires_approval: false,
+            input_params: {
+              time: entities.time || '04:00 PM',
+              movieTitle: entities.movieTitle || 'any top show',
+              seatsCount: entities.seatsCount || 2
+            }
+          },
+          {
+            step_number: 2,
+            tool_name: 'movie_reserve_seats',
+            description: 'Hold selected seats and generate exact billing breakdown',
+            risk_level: 'LOW',
+            requires_approval: false,
+            input_params: {}
+          },
+          {
+            step_number: 3,
+            tool_name: 'movie_process_payment_and_confirm',
+            description: 'Execute ticket purchase via Wallet Balance or Payment Gateway UPI',
+            risk_level: 'HIGH',
+            requires_approval: true,
+            input_params: {}
+          }
+        ]
+      };
+    }
+
     // Default fallback
     return {
       summary: 'Process general conversational request.',
@@ -768,6 +852,44 @@ export class AgentOrchestrator {
           endTime: step.input_params.endTime,
           timezone: step.input_params.timezone
         }
+      };
+    }
+
+    if (step.tool_name === 'movie_process_payment_and_confirm') {
+      const isWallet = step.input_params.canPayFromWallet;
+      const amount = step.input_params.totalAmount || 913;
+      const walletBal = step.input_params.walletBalance ?? 1500;
+      const movie = step.input_params.movieTitle || 'Interstellar (10th Anniversary Re-Release)';
+      const cinema = step.input_params.cinemaName || 'PVR ICON: Gold Class & IMAX, Phoenix Palladium';
+      const seats = step.input_params.seats || 'F12, F13';
+      const time = step.input_params.showTime || '04:00 PM Today';
+      const tier = step.input_params.tier || 'Prime (Center View)';
+
+      return {
+        action_type: 'MOVIE_TICKET_PURCHASE' as const,
+        title: `Book Tickets: ${movie}`,
+        summary: `Orbit found available seats for *${movie}* at *${cinema}* for *${time}*.\n\n` +
+          `🎟️ *Seats Selected:* ${seats} (${tier})\n` +
+          `💵 *Ticket Price:* 2x ₹400 = ₹800\n` +
+          `🧾 *Convenience Fee & GST:* ₹113\n` +
+          `💰 *Total Billing Amount:* *₹${amount}*\n\n` +
+          (isWallet
+            ? `💳 *Payment Method:* BookMyShow Account Balance (Available: ₹${walletBal} ➔ Will auto-debit on confirmation)`
+            : `⚠️ *Payment Method:* Payment Gateway UPI Initiation (Wallet Balance: ₹${walletBal} is insufficient)\n🔐 *Requires PIN confirmation*`),
+        recipient_or_target: cinema,
+        details: {
+          movie,
+          cinema,
+          showTime: time,
+          seats,
+          tier,
+          totalAmount: amount,
+          paymentMethod: isWallet ? 'WALLET_BALANCE' : 'PAYMENT_GATEWAY_UPI',
+          walletBalance: walletBal
+        },
+        warning: isWallet
+          ? `Confirming will deduct ₹${amount} from your BookMyShow wallet and book your tickets.`
+          : `Confirming will initiate the secure payment gateway session for ₹${amount}.`
       };
     }
 

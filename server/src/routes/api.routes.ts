@@ -140,6 +140,28 @@ apiRouter.post('/messages/upload-file', upload.single('file'), async (req: Reque
   }
 });
 
+apiRouter.post('/user/wallet-balance', (req: Request, res: Response) => {
+  const user = store.getUser(DEMO_USER_ID);
+  if (!user) return res.status(404).json({ error: 'User not found' });
+
+  const { balance } = req.body;
+  user.wallet_balance_inr = typeof balance === 'number' ? balance : 1500;
+  user.updated_at = new Date().toISOString();
+  store.saveUser(user);
+
+  store.addAuditEvent({
+    id: `aud_${uuidv4().substring(0, 8)}`,
+    user_id: user.id,
+    actor: 'USER',
+    action: 'WALLET_BALANCE_UPDATED',
+    status: 'SUCCESS',
+    payload_summary: `BookMyShow account balance set to ₹${user.wallet_balance_inr}`,
+    timestamp: new Date().toISOString()
+  });
+
+  res.json({ success: true, wallet_balance_inr: user.wallet_balance_inr });
+});
+
 // 1. Current User & Workspace (FR-01, FR-09)
 apiRouter.get('/user', (req: Request, res: Response) => {
   const user = store.getUser(DEMO_USER_ID);

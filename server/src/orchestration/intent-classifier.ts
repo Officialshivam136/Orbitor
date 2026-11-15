@@ -15,6 +15,8 @@ export type IntentType =
   | 'MEMORY_MANAGE'
   | 'FILE_ANALYZE'
   | 'APPROVAL_DECISION'
+  | 'BOOK_MOVIE_TICKETS'
+  | 'PAYMENT_PIN_CONFIRMED'
   | 'UNSUPPORTED_TASK'
   | 'CLARIFICATION_RESPONSE'
   | 'GENERAL_CHAT';
@@ -90,6 +92,57 @@ export class IntentClassifier {
       };
     }
 
+    // 2. Check for UPI Payment PIN confirmation (e.g. "PIN: 1234", "pin 1234", or 4-6 digit numeric pin)
+    const pinMatch = raw.match(/^\s*(?:(?:upi\s*)?pin\s*[:=]?\s*)?(\d{4,6})\s*$/i);
+    if (pinMatch && (context?.waitingForClarification || lower.includes('pin') || (raw.length >= 4 && raw.length <= 6 && /^\d+$/.test(raw)))) {
+      return {
+        intent: 'PAYMENT_PIN_CONFIRMED',
+        confidence: 0.96,
+        riskCategory: 'HIGH',
+        entities: { pin: pinMatch[1] },
+        missingFields: [],
+        isApprovalResponse: true,
+        approvalDecision: 'APPROVE'
+      };
+    }
+
+    // 2b. Movie Ticketing Request (BookMyShow / District)
+    if (
+      (lower.includes('movie') || lower.includes('bookmyshow') || lower.includes('district') || lower.includes('cinema') || lower.includes('show')) &&
+      (lower.includes('book') || lower.includes('slot') || lower.includes('seats') || lower.includes('ticket') || lower.includes('get me'))
+    ) {
+      let time = '04:00 PM';
+      if (lower.includes('4:00') || lower.includes('4 pm') || lower.includes('4pm') || lower.includes('4:00 pm')) {
+        time = '04:00 PM';
+      } else {
+        const timeMatch = lower.match(/\b(\d{1,2}(:\d{2})?\s*(pm|am))\b/i);
+        if (timeMatch) time = timeMatch[0];
+      }
+
+      let movieTitle = 'any top show';
+      if (lower.includes('interstellar')) movieTitle = 'Interstellar';
+      else if (lower.includes('gladiator')) movieTitle = 'Gladiator II';
+      else if (lower.includes('singham')) movieTitle = 'Singham Again';
+
+      let seatsCount = 2;
+      const countMatch = lower.match(/\b(\d+)\s*(seats?|tickets?)\b/);
+      if (countMatch) seatsCount = parseInt(countMatch[1], 10);
+
+      return {
+        intent: 'BOOK_MOVIE_TICKETS',
+        confidence: 0.95,
+        riskCategory: 'HIGH',
+        entities: {
+          movieTitle,
+          time,
+          seatsCount,
+          date: 'today',
+          platform: 'BookMyShow'
+        },
+        missingFields: []
+      };
+    }
+
     // 3. Check for Non-Goals / Unsupported / High-Risk requests (PRD Page 3 & 4)
     if (
       lower.includes('book a flight') ||
@@ -98,9 +151,7 @@ export class IntentClassifier {
       lower.includes('table at restaurant') ||
       lower.includes('buy this on amazon') ||
       lower.includes('purchase using my credit card') ||
-      lower.includes('send money') ||
-      lower.includes('pay ') ||
-      lower.includes('checkout')
+      lower.includes('send money')
     ) {
       return {
         intent: 'UNSUPPORTED_TASK',

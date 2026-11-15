@@ -28,6 +28,8 @@ interface WhatsAppSimulatorProps {
   onReset: () => Promise<void>;
   onUploadAudio?: (blob: Blob, hintText?: string) => Promise<void>;
   onUploadFile?: (file: File) => Promise<void>;
+  walletBalance?: number;
+  onSetWalletBalance?: (bal: number) => Promise<void>;
 }
 
 export const WhatsAppSimulator: React.FC<WhatsAppSimulatorProps> = ({
@@ -37,7 +39,9 @@ export const WhatsAppSimulator: React.FC<WhatsAppSimulatorProps> = ({
   isLoading,
   onReset,
   onUploadAudio,
-  onUploadFile
+  onUploadFile,
+  walletBalance = 1500,
+  onSetWalletBalance
 }) => {
   const [inputText, setInputText] = useState('');
   const [viewMode, setViewMode] = useState<'MOBILE' | 'WEB'>('MOBILE');
@@ -213,6 +217,47 @@ export const WhatsAppSimulator: React.FC<WhatsAppSimulatorProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Scenarios Sidebar */}
         <div className="lg:col-span-4 space-y-3">
+          {/* BookMyShow Account Balance Simulator Toggle */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-white flex items-center gap-1.5">
+                <span>💳 BookMyShow Account Balance</span>
+              </span>
+              <span className={`font-mono font-bold px-2 py-0.5 rounded ${
+                walletBalance > 0 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-red-500/20 text-red-300 border border-red-500/30'
+              }`}>
+                ₹{walletBalance}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              Toggle balance to test both payment behaviors:
+            </p>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => onSetWalletBalance && onSetWalletBalance(1500)}
+                className={`py-1 px-2 rounded-lg text-[11px] font-semibold transition-all border ${
+                  walletBalance > 0
+                    ? 'bg-emerald-600 text-white border-emerald-500 shadow'
+                    : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'
+                }`}
+              >
+                ₹1,500 (Wallet Auto-Debit)
+              </button>
+              <button
+                type="button"
+                onClick={() => onSetWalletBalance && onSetWalletBalance(0)}
+                className={`py-1 px-2 rounded-lg text-[11px] font-semibold transition-all border ${
+                  walletBalance === 0
+                    ? 'bg-rose-600 text-white border-rose-500 shadow'
+                    : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'
+                }`}
+              >
+                ₹0 (Payment Gateway UPI / PIN)
+              </button>
+            </div>
+          </div>
+
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg space-y-2.5">
             <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
@@ -220,6 +265,24 @@ export const WhatsAppSimulator: React.FC<WhatsAppSimulatorProps> = ({
             </h3>
 
             <div className="space-y-2 text-xs">
+              {/* User-Requested BookMyShow Ticket Booking Flow */}
+              <button
+                onClick={() => handleQuickPrompt('Book movie slot for me for the today at 4:00 PM of any show.')}
+                className="w-full text-left p-2.5 rounded-xl bg-gradient-to-r from-rose-950/40 to-slate-800 hover:from-rose-950/60 border border-rose-800/50 transition-all group ring-1 ring-rose-500/30"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-rose-400 font-bold group-hover:text-rose-300">
+                    🎟️ BookMyShow: 4:00 PM Show
+                  </span>
+                  <span className="text-[10px] uppercase font-bold text-rose-300 bg-rose-900/50 px-1.5 py-0.5 rounded">
+                    Ticket Flow
+                  </span>
+                </div>
+                <div className="text-[11px] text-slate-300 mt-1 line-clamp-2">
+                  "Book movie slot for me for the today at 4:00 PM of any show."
+                </div>
+              </button>
+
               <button
                 onClick={() => handleQuickPrompt('Draft a polite follow-up to the vendor about the pending quote.')}
                 className="w-full text-left p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/60 transition-all group"

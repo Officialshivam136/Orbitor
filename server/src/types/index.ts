@@ -9,6 +9,7 @@ export interface User {
   locale: string;
   timezone: string;
   status: UserStatus;
+  wallet_balance_inr?: number; // BookMyShow / Quick Pay wallet balance
   created_at: string;
   updated_at: string;
 }
@@ -147,12 +148,49 @@ export interface Task {
 export type ApprovalDecision = 'PENDING' | 'APPROVED' | 'DENIED' | 'EXPIRED' | 'CANCELLED';
 
 export interface ActionPreview {
-  action_type: 'EMAIL_SEND' | 'CALENDAR_CREATE' | 'REMINDER_CREATE' | 'MEMORY_DELETE' | 'DATA_PURGE';
+  action_type: 'EMAIL_SEND' | 'CALENDAR_CREATE' | 'REMINDER_CREATE' | 'MEMORY_DELETE' | 'DATA_PURGE' | 'MOVIE_TICKET_PURCHASE' | 'PAYMENT_GATEWAY_CHARGE';
   title: string;
   summary: string;
   recipient_or_target?: string;
   details: Record<string, any>;
   warning?: string;
+}
+
+export interface MovieShow {
+  id: string;
+  movie_title: string;
+  cinema_name: string;
+  cinema_location: string;
+  show_time: string;
+  language: string;
+  format: string;
+  available_tiers: Array<{
+    tier_name: string;
+    price_inr: number;
+    available_seats: string[];
+  }>;
+}
+
+export interface MovieBooking {
+  id: string;
+  user_id: string;
+  task_id: string;
+  movie_title: string;
+  cinema_name: string;
+  audi_number: string;
+  show_time: string;
+  date: string;
+  language_format: string;
+  seats: string[];
+  tier: string;
+  ticket_amount_inr: number;
+  convenience_fee_inr: number;
+  total_amount_inr: number;
+  payment_method: 'WALLET_BALANCE' | 'PAYMENT_GATEWAY_UPI';
+  payment_status: 'PENDING_CONFIRMATION' | 'GATEWAY_PIN_REQUIRED' | 'PAID' | 'FAILED';
+  provider_booking_id: string;
+  qr_code_ref: string;
+  created_at: string;
 }
 
 export interface Approval {
