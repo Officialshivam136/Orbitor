@@ -48,7 +48,10 @@ export const WhatsAppSimulator: React.FC<WhatsAppSimulatorProps> = ({
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [showFileModal, setShowFileModal] = useState(false);
+  const [showVoiceModal, setShowVoiceModal] = useState(false);
   const [selectedSampleFile, setSelectedSampleFile] = useState('Vendor_Quotation_Q84920.pdf');
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
   const recordingTimerRef = useRef<any>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -92,13 +95,49 @@ export const WhatsAppSimulator: React.FC<WhatsAppSimulatorProps> = ({
   const handleToggleRecord = async () => {
     if (isRecording) {
       setIsRecording(false);
-      // Finish recording voice note
-      if (onUploadAudio) {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+        mediaRecorderRef.current.stop();
+      } else if (onUploadAudio) {
         const dummyAudio = new Blob(['mock_voice_bytes'], { type: 'audio/webm' });
-        await onUploadAudio(dummyAudio, 'Draft a polite follow-up to the vendor about the pending quote.');
+        await onUploadAudio(dummyAudio, 'Book movie slot for me for the today at 4:00 PM of any show.');
       }
     } else {
-      setIsRecording(true);
+      audioChunksRef.current = [];
+      try {
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const recorder = new MediaRecorder(stream);
+          mediaRecorderRef.current = recorder;
+
+          recorder.ondataavailable = (e) => {
+            if (e.data.size > 0) audioChunksRef.current.push(e.data);
+          };
+
+          recorder.onstop = async () => {
+            const audioBlob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+            stream.getTracks().forEach(track => track.stop());
+            if (onUploadAudio) {
+              await onUploadAudio(audioBlob);
+            }
+          };
+
+          recorder.start();
+          setIsRecording(true);
+        } else {
+          setIsRecording(true);
+        }
+      } catch (err) {
+        console.warn('Microphone permission not granted or mic unavailable, starting simulated recorder:', err);
+        setIsRecording(true);
+      }
+    }
+  };
+
+  const handleSendPresetVoice = async (spokenText: string) => {
+    setShowVoiceModal(false);
+    if (onUploadAudio) {
+      const dummyAudio = new Blob(['simulated_speech_bytes'], { type: 'audio/webm' });
+      await onUploadAudio(dummyAudio, spokenText);
     }
   };
 
@@ -142,6 +181,14 @@ export const WhatsAppSimulator: React.FC<WhatsAppSimulatorProps> = ({
 
         <div className="flex items-center gap-2">
           <button
+            onClick={() => setShowVoiceModal(true)}
+            className="flex items-center gap-1 px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700"
+          >
+            <Mic className="w-3.5 h-3.5 text-rose-400" />
+            <span>Voice Note (P2)</span>
+          </button>
+
+          <button
             onClick={() => setShowFileModal(true)}
             className="flex items-center gap-1 px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700"
           >
@@ -158,6 +205,52 @@ export const WhatsAppSimulator: React.FC<WhatsAppSimulatorProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Voice Note Speech Modal */}
+      {showVoiceModal && (
+        <div className="bg-slate-900 border border-rose-500/40 rounded-2xl p-5 shadow-2xl space-y-4 max-w-md mx-auto z-50">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <Mic className="w-4 h-4 text-rose-400" />
+              <span>Multimodal Voice to Task Understanding (PRD P2)</span>
+            </h3>
+            <button onClick={() => setShowVoiceModal(false)} className="text-slate-400 hover:text-white">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <p className="text-xs text-slate-400">
+            Select a sample spoken voice note to evaluate speech-to-text audio transcription and automatic intent execution:
+          </p>
+
+          <div className="space-y-2">
+            {[
+              { text: 'Book movie slot for me for the today at 4:00 PM of any show.', label: '🎟️ Spoken Voice Note: Book Movie Slot 4:00 PM', desc: 'Speech -> Transcription -> BookMyShow Seat Hold -> Payment Flow' },
+              { text: 'Order 2 packets of Amul Gold Milk and a loaf of brown bread from Zepto', label: '⚡ Spoken Voice Note: Order Milk & Bread from Zepto', desc: 'Speech -> Transcription -> Zepto 10-Min Dark Store Cart' },
+              { text: 'I need to rush from Delhi to Mumbai today evening. Show me the flights.', label: '✈️ Spoken Voice Note: Rush Delhi to Mumbai Flights', desc: 'Speech -> Transcription -> Skyscanner Fares Comparison' },
+              { text: 'Draft a polite follow-up to the vendor about the pending quote.', label: '✉️ Spoken Voice Note: Follow-up Email to Vendor', desc: 'Speech -> Transcription -> Gmail Quote Search & Draft' }
+            ].map((v, i) => (
+              <div
+                key={i}
+                onClick={() => handleSendPresetVoice(v.text)}
+                className="p-3 rounded-xl border border-slate-700/60 bg-slate-800/80 hover:bg-slate-800 cursor-pointer transition-all hover:border-rose-500/50"
+              >
+                <div className="font-semibold text-white text-xs">{v.label}</div>
+                <div className="text-[11px] text-slate-400 mt-0.5">{v.desc}</div>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              onClick={() => setShowVoiceModal(false)}
+              className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* File Upload Modal */}
       {showFileModal && (

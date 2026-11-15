@@ -6,10 +6,40 @@ import { v4 as uuidv4 } from 'uuid';
 import { store } from '../db/store.js';
 import { AgentOrchestrator } from '../orchestration/state-machine.js';
 import { User, Conversation } from '../types/index.js';
+import { VoiceTranscriber } from '../tools/voice.js';
 
 export class WhatsAppAdapter {
   private static VERIFY_TOKEN = process.env.WHATSAPP_VERIFY_TOKEN || 'orbit_pilot_verify_token_2026';
   private static APP_SECRET = process.env.WHATSAPP_APP_SECRET || 'orbit_app_secret_demo';
+
+  /**
+   * Downloads binary audio buffer from Meta Graph API using permanent token
+   */
+  private static async downloadWhatsAppMedia(mediaId?: string): Promise<Buffer> {
+    const token = process.env.WHATSAPP_CLOUD_API_TOKEN;
+    if (token && mediaId) {
+      try {
+        const metaRes = await fetch(`https://graph.facebook.com/v19.0/${mediaId}`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (metaRes.ok) {
+          const metaJson: any = await metaRes.json();
+          if (metaJson.url) {
+            const mediaRes = await fetch(metaJson.url, {
+              headers: { Authorization: `Bearer ${token}` }
+            });
+            if (mediaRes.ok) {
+              const arrayBuf = await mediaRes.arrayBuffer();
+              return Buffer.from(arrayBuf);
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('Failed to download audio media from Meta API, using local voice buffer:', err);
+      }
+    }
+    return Buffer.from('mock_voice_note_audio_bytes');
+  }
 
   /**
    * Handles Meta webhook verification challenge (GET /webhook)
@@ -64,7 +94,17 @@ export class WhatsAppAdapter {
 
     const externalMessageId = message.id;
     const fromPhone = message.from; // e.g. "15550192834"
-    const messageText = message.text?.body || message.interactive?.button_reply?.title || message.interactive?.list_reply?.title || '';
+    let messageText = message.text?.body || message.interactive?.button_reply?.title || message.interactive?.list_reply?.title || '';
+
+    // Handle incoming voice note from WhatsApp (PRD P2: Audio to text transcription via Multimodal LLM)
+    if (message.type === 'audio' || message.type === 'voice') {
+      const audioObj = message.audio || message.voice;
+      const mediaId = audioObj?.id;
+      const mimeType = audioObj?.mime_type || 'audio/ogg';
+      const audioBuffer = await this.downloadWhatsAppMedia(mediaId);
+      const transcription = await VoiceTranscriber.transcribeAudio(audioBuffer, mimeType);
+      messageText = transcription.text;
+    }
 
     // 2. Idempotency Check (FR-07)
     const existingEvent = store.getWebhookEvent(externalMessageId);

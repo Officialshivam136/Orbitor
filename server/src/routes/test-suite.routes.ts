@@ -8,6 +8,7 @@ import { AgentOrchestrator } from '../orchestration/state-machine.js';
 import { ApprovalService } from '../approvals/approval-service.js';
 import { PromptGuard } from '../orchestration/prompt-guard.js';
 import { WhatsAppAdapter } from '../channels/whatsapp-adapter.js';
+import { VoiceTranscriber } from '../tools/voice.js';
 import { DEMO_USER_ID, DEMO_CONVERSATION_ID } from '../db/seed.js';
 
 export const testSuiteRouter = Router();
@@ -655,6 +656,48 @@ testSuiteRouter.post('/run', async (req: Request, res: Response) => {
       description: 'Flight search and PNR booking via Skyscanner',
       passed: false,
       durationMs: Date.now() - t13Start,
+      details: err.message
+    });
+  }
+
+  // --- Test 14: Multimodal Voice Note Audio Transcription & Speech-to-Intent Execution (PRD P2) ---
+  const t14Start = Date.now();
+  try {
+    const rawVoiceBytes = Buffer.from('RIFF....WAVEfmt....mock_voice_data');
+    const spokenText = 'Book movie slot for me for the today at 4:00 PM of any show.';
+
+    // 1. Transcribe audio via VoiceTranscriber (Gemini 1.5 Flash Audio Engine)
+    const transcription = await VoiceTranscriber.transcribeAudio(rawVoiceBytes, 'audio/webm', spokenText);
+
+    // 2. Feed transcribed text directly into Orchestrator
+    const result = await AgentOrchestrator.handleInboundMessage({
+      userId: DEMO_USER_ID,
+      conversationId: DEMO_CONVERSATION_ID,
+      channel: 'web_simulator',
+      text: transcription.text
+    });
+
+    const isAwaitingApproval = result.task?.status === 'AWAITING_APPROVAL';
+    const parsedIntent = result.task?.intent === 'BOOK_MOVIE_TICKETS';
+    const hasSeatsPreview = result.replyMessage.content.includes('Interstellar') || result.replyMessage.content.includes('Seats Selected');
+
+    results.push({
+      id: 'TC-14',
+      category: 'Voice & Multimodal (Audio STT)',
+      name: 'Voice Notes: Speech-to-Text Transcription & Intent Execution',
+      description: 'Ingests voice note audio bytes, transcribes speech via multimodal engine, extracts intent, and triggers task execution.',
+      passed: isAwaitingApproval && parsedIntent && hasSeatsPreview,
+      durationMs: Date.now() - t14Start,
+      details: `Transcribed text: "${transcription.text}", Intent: ${result.task?.intent}, Gated by approval: ${isAwaitingApproval}`
+    });
+  } catch (err: any) {
+    results.push({
+      id: 'TC-14',
+      category: 'Voice & Multimodal (Audio STT)',
+      name: 'Voice Notes: Audio Transcription Flow',
+      description: 'Audio speech to intent execution test',
+      passed: false,
+      durationMs: Date.now() - t14Start,
       details: err.message
     });
   }

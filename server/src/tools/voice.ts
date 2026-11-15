@@ -44,10 +44,13 @@ export class VoiceTranscriber {
               {
                 role: 'user',
                 parts: [
-                  { text: 'Transcribe the following voice note word-for-word. Return only the transcribed text.' },
+                  {
+                    text:
+                      'You are an expert speech-to-text audio transcriber. Transcribe the spoken audio word-for-word in English or the spoken language (supports English, Hindi, and Hinglish). Do not add any conversational commentary, formatting, or prefixes. Return ONLY the verbatim transcribed text.'
+                  },
                   {
                     inlineData: {
-                      mimeType: mimeType || 'audio/mp3',
+                      mimeType: mimeType || 'audio/webm',
                       data: base64Audio
                     }
                   }
