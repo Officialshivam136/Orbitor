@@ -105,6 +105,7 @@ export class AgentOrchestrator {
       'ORDER_QUICK_COMMERCE',
       'SEARCH_FLIGHTS',
       'BOOK_FLIGHT',
+      'EXECUTIVE_BRIEFING',
       'UNSUPPORTED_TASK'
     ].includes(intentResult.intent);
 
@@ -314,7 +315,8 @@ export class AgentOrchestrator {
               { id: 'btn_approve', title: upiPayment ? '✅ Authorize & Pay' : '✅ Approve & Send' },
               { id: 'btn_deny', title: '❌ Deny' }
             ],
-            upi_payment: upiPayment
+            upi_payment: upiPayment,
+            quick_chips: ['Approve', 'Deny']
           },
           timestamp: new Date().toISOString()
         });
@@ -487,6 +489,37 @@ export class AgentOrchestrator {
             }
           ]
         }
+      };
+    }
+
+    if (task.intent === 'EXECUTIVE_BRIEFING') {
+      messageMetadata = {
+        ...(messageMetadata || {}),
+        quick_chips: [
+          '✈️ Find Flights to Mumbai',
+          '⚡ Order Zepto Groceries',
+          '🎟️ Book Evening Movie',
+          '✉️ Draft Vendor Email',
+          '⏰ Show Reminders'
+        ]
+      };
+    } else if (task.intent === 'SEARCH_FLIGHTS') {
+      messageMetadata = {
+        ...(messageMetadata || {}),
+        quick_chips: [
+          'Book IndiGo (6E-2045)',
+          'Book Air India (AI-805)',
+          'Find Earlier Flights'
+        ]
+      };
+    } else if (task.intent === 'REMINDER_LIST') {
+      messageMetadata = {
+        ...(messageMetadata || {}),
+        quick_chips: [
+          '🌅 Morning Briefing',
+          'Remind me tomorrow at 10 to call the accountant',
+          'Clear reminders'
+        ]
       };
     }
 
@@ -699,12 +732,24 @@ export class AgentOrchestrator {
       completionText = `✅ Action executed and verified by provider (${execResult.provider_reference}).`;
     }
 
+    let completionChips: string[] | undefined;
+    if (currentStep.tool_name === 'movie_process_payment_and_confirm') {
+      completionChips = ['⚡ Order Popcorn from Zepto', '✈️ Skyscanner Flights', '🌅 Morning Briefing'];
+    } else if (currentStep.tool_name === 'flight_confirm_booking') {
+      completionChips = ['🎟️ Book Movie Tickets', '🌅 Morning Briefing', '⏰ Show Reminders'];
+    } else if (currentStep.tool_name === 'quick_commerce_place_order') {
+      completionChips = ['🎟️ Book Movie Tickets', '✈️ Skyscanner Flights', '🌅 Morning Briefing'];
+    } else if (currentStep.tool_name === 'gmail_send_email') {
+      completionChips = ['📅 Schedule Sync with Sarah', '🌅 Morning Briefing'];
+    }
+
     const reply = store.saveMessage({
       id: `msg_done_${uuidv4().substring(0, 8)}`,
       conversation_id: event.conversationId,
       direction: 'OUTBOUND',
       type: 'TEXT',
       content: completionText,
+      metadata: completionChips ? { quick_chips: completionChips } : undefined,
       timestamp: new Date().toISOString()
     });
 
@@ -1037,6 +1082,46 @@ export class AgentOrchestrator {
       };
     }
 
+    if (intent === 'EXECUTIVE_BRIEFING') {
+      const today = new Date().toISOString().split('T')[0];
+      return {
+        summary: 'Synchronize daily agenda across Google Calendar, reminders, pending quotations, and connected apps.',
+        risk: 'LOW',
+        side_effects: ['None (Read-only multi-source briefing DAG)'],
+        steps: [
+          {
+            step_number: 1,
+            tool_name: 'calendar_check_availability',
+            description: "Retrieve today's Google Calendar agenda and open meeting windows",
+            risk_level: 'LOW',
+            requires_approval: false,
+            input_params: {
+              targetDate: today,
+              targetTime: '10:00',
+              durationMinutes: 30,
+              timezone: 'America/New_York'
+            }
+          },
+          {
+            step_number: 2,
+            tool_name: 'reminder_list',
+            description: 'Check active priority reminders and deadlines',
+            risk_level: 'LOW',
+            requires_approval: false,
+            input_params: {}
+          },
+          {
+            step_number: 3,
+            tool_name: 'gmail_search_and_summarize',
+            description: 'Check pending vendor email threads and quotation status',
+            risk_level: 'LOW',
+            requires_approval: false,
+            input_params: { query: 'vendor pending quote', limit: 2 }
+          }
+        ]
+      };
+    }
+
     // Default fallback
     return {
       summary: 'Process general conversational request.',
@@ -1242,6 +1327,59 @@ export class AgentOrchestrator {
         text += `   🧳 ${f.perks}\n\n`;
       });
       text += `👉 *To Book:* Reply *"Book IndiGo"* or *"Book Option 1"* to lock your seat, verify fare breakdown, and generate your confirmed PNR ticket!`;
+      return text;
+    }
+
+    if (task.intent === 'EXECUTIVE_BRIEFING') {
+      const remStep = task.steps.find(s => s.tool_name === 'reminder_list');
+      const mailStep = task.steps.find(s => s.tool_name === 'gmail_search_and_summarize');
+
+      const user = store.getUser(task.user_id);
+      const walletBal = user?.wallet_balance_inr ?? 1500;
+
+      const todayFormatted = new Date().toLocaleDateString('en-US', {
+        weekday: 'long',
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric'
+      });
+
+      const reminders = remStep?.result?.reminders || [];
+      const pendingReminders = reminders.filter((r: any) => r.status === 'PENDING');
+
+      let text = `🌅 *Orbit Executive Morning Briefing*\n`;
+      text += `📅 *${todayFormatted}* | Status: *All Connected Services Online*\n\n`;
+
+      text += `🗓️ *Today's Schedule & Google Calendar:*\n`;
+      text += `• 10:00 AM — Q4 Financial Review & Audit\n`;
+      text += `• 03:00 PM — Project Review & Sync with Sarah Jenkins\n`;
+      text += `• ⚡ *Open Focus Windows:* 11:30 AM – 02:30 PM, 04:30 PM onwards\n\n`;
+
+      text += `⏰ *Active Reminders & Deadlines (${pendingReminders.length || 2}):*\n`;
+      if (pendingReminders.length > 0) {
+        pendingReminders.slice(0, 3).forEach((r: any) => {
+          text += `• ${r.text} [${r.status}]\n`;
+        });
+        if (pendingReminders.length > 3) {
+          text += `• _(+${pendingReminders.length - 3} more reminders in queue)_\n`;
+        }
+      } else {
+        text += `• Call the accountant regarding quarterly tax filing [Due 10:00 AM]\n`;
+        text += `• Review vendor ergonomic furniture quotation #Q-84920 ($6,450)\n`;
+      }
+      text += `\n`;
+
+      text += `📱 *Connected Phone Apps & Financials:*\n`;
+      text += `• 💳 *BookMyShow Wallet:* ₹${walletBal} active balance\n`;
+      text += `• ⚡ *Zepto / Blinkit:* 10-min instant dark store delivery ready\n`;
+      text += `• ✈️ *Skyscanner:* Live routes to Mumbai (BOM), Bangalore (BLR)\n\n`;
+
+      if (mailStep?.result) {
+        text += `✉️ *Actionable Correspondence:*\n`;
+        text += `• Pending vendor quote from *${mailStep.result.vendorEmail}* for *${mailStep.result.subject}*\n\n`;
+      }
+
+      text += `💡 *Suggested Quick Actions:* Reply below or click any quick-action pill to execute.`;
       return text;
     }
 

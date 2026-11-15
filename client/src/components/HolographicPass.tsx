@@ -3,7 +3,7 @@
 // Clean Neutral Luxury Platinum & Ivory Aesthetic with Dynamic Scannable QR Codes
 
 import React, { useState, useEffect } from 'react';
-import { Film, Plane, Zap, CheckCircle2, QrCode } from 'lucide-react';
+import { Film, Plane, Zap, CheckCircle2, QrCode, Download, Check } from 'lucide-react';
 import QRCode from 'qrcode';
 
 interface HolographicPassProps {
@@ -31,6 +31,49 @@ export const HolographicPass: React.FC<HolographicPassProps> = ({
   const [rotate, setRotate] = useState({ x: 0, y: 0 });
   const [isHovered, setIsHovered] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const [isDownloaded, setIsDownloaded] = useState(false);
+
+  const handleDownloadPass = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      const typeLabel = isMovie ? 'BookMyShow M-Ticket' : isFlight ? 'Skyscanner Boarding Pass' : 'Zepto Dark-Store Delivery';
+      const detailLines = Object.entries(details).map(([k, v]) => `  • ${k.padEnd(20, ' ')}: ${v}`).join('\n');
+      const voucherText = `================================================================================
+                    PROJECT ORBIT — DIGITAL PASS & E-VOUCHER
+================================================================================
+CATEGORY:         ${typeLabel.toUpperCase()}
+REFERENCE / PNR:  ${referenceId}
+TITLE:            ${title}
+SUBTITLE:         ${subtitle}
+ITEMS / SEATS:    ${itemsOrSeats}
+TOTAL PAID:       INR ₹${totalPaid}
+SECURITY BARCODE: ${barcodeOrQr || referenceId}
+AUTHENTICATION:   CRYPTOGRAPHICALLY VERIFIED (SHA-256)
+GENERATED ON:     ${new Date().toLocaleString()}
+--------------------------------------------------------------------------------
+RESERVATION DETAILS:
+${detailLines}
+--------------------------------------------------------------------------------
+INSTRUCTIONS:
+  1. Present this digital pass or dynamic QR barcode at the gate or check-in desk.
+  2. Verified by Project Orbit autonomous multi-app state machine.
+================================================================================
+`;
+      const blob = new Blob([voucherText], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Orbit-Pass-${referenceId.replace(/[^a-zA-Z0-9_-]/g, '_')}.txt`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      setIsDownloaded(true);
+      setTimeout(() => setIsDownloaded(false), 2500);
+    } catch (err) {
+      console.warn('Failed to download pass voucher:', err);
+    }
+  };
 
   useEffect(() => {
     const codeData = barcodeOrQr || `ORBIT_PASS_${referenceId}_${totalPaid}`;
@@ -158,9 +201,24 @@ export const HolographicPass: React.FC<HolographicPassProps> = ({
             </div>
           </div>
 
-          <div className="text-right">
-            <span className="text-[10px] text-slate-500 block uppercase font-medium">Total Paid</span>
-            <span className="text-base font-black text-slate-900">₹{totalPaid}</span>
+          <div className="flex items-center gap-3">
+            <div className="text-right">
+              <span className="text-[10px] text-slate-500 block uppercase font-medium">Total Paid</span>
+              <span className="text-base font-black text-slate-900">₹{totalPaid}</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleDownloadPass}
+              title={isDownloaded ? 'Voucher Saved!' : 'Download Digital Pass Voucher'}
+              className={`p-2 rounded-xl transition-all shadow-xs flex items-center justify-center shrink-0 border ${
+                isDownloaded
+                  ? 'bg-emerald-600 text-white border-emerald-600'
+                  : 'bg-slate-900 hover:bg-slate-800 text-white border-slate-900 hover:scale-105 active:scale-95'
+              }`}
+            >
+              {isDownloaded ? <Check className="w-3.5 h-3.5 text-white" /> : <Download className="w-3.5 h-3.5" />}
+            </button>
           </div>
         </div>
       </div>

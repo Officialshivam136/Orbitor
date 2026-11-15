@@ -99,6 +99,7 @@ export interface Message {
       qrSvgDataUri?: string;
     };
     file_name?: string;
+    quick_chips?: string[];
   };
   timestamp: string;
 }

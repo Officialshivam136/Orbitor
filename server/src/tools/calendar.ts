@@ -70,7 +70,13 @@ export const calendarCheckAvailabilityTool: ToolDefinition = {
     const tz = params.timezone || 'America/New_York';
 
     // Parse target date and check for overlapping events
-    const requestedStart = new Date(`${params.targetDate}T${params.targetTime || '15:00'}:00Z`);
+    let resolvedTime = (params.targetTime || '15:00').trim().toLowerCase();
+    if (resolvedTime === 'morning') resolvedTime = '09:00';
+    else if (resolvedTime === 'afternoon') resolvedTime = '14:00';
+    else if (resolvedTime === 'evening') resolvedTime = '18:00';
+    else if (!/^\d{2}:\d{2}$/.test(resolvedTime)) resolvedTime = '10:00';
+
+    const requestedStart = new Date(`${params.targetDate}T${resolvedTime}:00Z`);
     const requestedEnd = new Date(requestedStart.getTime() + duration * 60 * 1000);
 
     const hasConflict = MOCK_CALENDAR.some(ev => {

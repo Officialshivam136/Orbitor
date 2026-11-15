@@ -99,6 +99,7 @@ export interface Message {
     };
     file_name?: string;
     file_type?: string;
+    quick_chips?: string[];
   };
   timestamp: string;
 }

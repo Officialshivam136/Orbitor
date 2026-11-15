@@ -20,6 +20,7 @@ export type IntentType =
   | 'ORDER_QUICK_COMMERCE'
   | 'SEARCH_FLIGHTS'
   | 'BOOK_FLIGHT'
+  | 'EXECUTIVE_BRIEFING'
   | 'UNSUPPORTED_TASK'
   | 'CLARIFICATION_RESPONSE'
   | 'GENERAL_CHAT';
@@ -106,6 +107,33 @@ export class IntentClassifier {
         missingFields: [],
         isApprovalResponse: true,
         approvalDecision: 'APPROVE'
+      };
+    }
+
+    // 2a. Executive Morning Briefing Routine
+    if (
+      lower.includes('morning briefing') ||
+      lower.includes('daily briefing') ||
+      lower.includes('executive briefing') ||
+      lower.includes('brief me') ||
+      lower.includes("what's on my schedule today") ||
+      lower.includes("what is on my schedule today") ||
+      lower.includes('my schedule today') ||
+      lower.includes('today briefing') ||
+      lower.includes("today's briefing") ||
+      lower.includes('morning update') ||
+      lower.includes('daily summary') ||
+      lower.includes('agenda for today')
+    ) {
+      return {
+        intent: 'EXECUTIVE_BRIEFING',
+        confidence: 0.96,
+        riskCategory: 'LOW',
+        entities: {
+          date: 'today',
+          scope: 'full'
+        },
+        missingFields: []
       };
     }
 
