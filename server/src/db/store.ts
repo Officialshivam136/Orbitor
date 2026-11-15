@@ -330,6 +330,115 @@ class Store {
     return this.data.auditEvents.filter(e => e.user_id === userId);
   }
 
+  compactDatabase(options?: {
+    maxMessagesPerConversation?: number;
+    maxAuditEvents?: number;
+    maxClosedTasks?: number;
+  }): {
+    beforeBytes: number;
+    afterBytes: number;
+    prunedMessages: number;
+    prunedTasks: number;
+    prunedAuditEvents: number;
+  } {
+    const maxMsgs = options?.maxMessagesPerConversation ?? 60;
+    const maxAudit = options?.maxAuditEvents ?? 200;
+    const maxClosed = options?.maxClosedTasks ?? 50;
+
+    let beforeBytes = 0;
+    try {
+      beforeBytes = fs.statSync(this.filePath).size;
+    } catch (e) {
+      // ignore
+    }
+
+    let prunedMessages = 0;
+    let prunedTasks = 0;
+    let prunedAuditEvents = 0;
+
+    // 1. Group messages by conversation and keep latest N
+    const msgsByConv: Record<string, Message[]> = {};
+    Object.values(this.data.messages).forEach(m => {
+      if (!msgsByConv[m.conversation_id]) msgsByConv[m.conversation_id] = [];
+      msgsByConv[m.conversation_id].push(m);
+    });
+
+    const newMessages: Record<string, Message> = {};
+    Object.entries(msgsByConv).forEach(([convId, list]) => {
+      list.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+      const kept = list.slice(-maxMsgs);
+      prunedMessages += list.length - kept.length;
+      kept.forEach(m => { newMessages[m.id] = m; });
+    });
+    this.data.messages = newMessages;
+
+    // 2. Bound audit events
+    if (this.data.auditEvents.length > maxAudit) {
+      prunedAuditEvents = this.data.auditEvents.length - maxAudit;
+      this.data.auditEvents = this.data.auditEvents.slice(0, maxAudit);
+    }
+
+    // 3. Bound old closed/completed/denied tasks
+    const activeTasks: Record<string, Task> = {};
+    const closedTasks: Task[] = [];
+    Object.values(this.data.tasks).forEach(t => {
+      if (t.status === 'AWAITING_APPROVAL' || t.status === 'NEEDS_INPUT' || t.status === 'RUNNING' || t.status === 'PLANNED') {
+        activeTasks[t.id] = t;
+      } else {
+        closedTasks.push(t);
+      }
+    });
+
+    closedTasks.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    const keptClosed = closedTasks.slice(0, maxClosed);
+    prunedTasks = closedTasks.length - keptClosed.length;
+    keptClosed.forEach(t => { activeTasks[t.id] = t; });
+    this.data.tasks = activeTasks;
+
+    // Save immediately
+    try {
+      fs.writeFileSync(this.filePath, JSON.stringify(this.data, null, 2), 'utf-8');
+    } catch (err) {
+      console.error('Failed to persist compacted database:', err);
+    }
+
+    let afterBytes = 0;
+    try {
+      afterBytes = fs.statSync(this.filePath).size;
+    } catch (e) {
+      // ignore
+    }
+
+    return {
+      beforeBytes,
+      afterBytes,
+      prunedMessages,
+      prunedTasks,
+      prunedAuditEvents
+    };
+  }
+
+  getDbStats() {
+    let sizeBytes = 0;
+    try {
+      sizeBytes = fs.statSync(this.filePath).size;
+    } catch (e) {}
+
+    return {
+      usersCount: Object.keys(this.data.users).length,
+      tasksCount: Object.keys(this.data.tasks).length,
+      activeTasksCount: Object.values(this.data.tasks).filter(t => t.status === 'AWAITING_APPROVAL' || t.status === 'RUNNING' || t.status === 'NEEDS_INPUT').length,
+      messagesCount: Object.keys(this.data.messages).length,
+      approvalsCount: Object.keys(this.data.approvals).length,
+      pendingApprovalsCount: Object.values(this.data.approvals).filter(a => a.decision === 'PENDING').length,
+      auditEventsCount: this.data.auditEvents.length,
+      remindersCount: Object.keys(this.data.reminders).length,
+      memoriesCount: Object.keys(this.data.memoryItems).length,
+      sizeBytes,
+      sizeKb: Math.round(sizeBytes / 1024)
+    };
+  }
+
   // --- Webhook Idempotency ---
   getWebhookEvent(eventId: string): WebhookEventLog | undefined {
     return this.data.webhookEvents[eventId];

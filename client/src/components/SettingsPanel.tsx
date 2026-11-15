@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { OrbitConfig } from '../types.js';
-import { CheckCircle2, Save } from 'lucide-react';
+import { CheckCircle2, Save, Database, Activity, RefreshCw } from 'lucide-react';
 
 interface SettingsPanelProps {
   onSaved?: () => void;
@@ -18,6 +18,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ onSaved }) => {
   const [mode, setMode] = useState<'SANDBOX_SIMULATOR' | 'PRODUCTION_CLOUD'>('SANDBOX_SIMULATOR');
   const [isSaving, setIsSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [compactStats, setCompactStats] = useState<any>(null);
+  const [isCompacting, setIsCompacting] = useState(false);
 
   const fetchConfig = async () => {
     try {
@@ -73,6 +75,22 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ onSaved }) => {
       setStatusMessage('Error saving configuration.');
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleCompact = async () => {
+    setIsCompacting(true);
+    try {
+      const res = await fetch('/api/admin/compact', { method: 'POST' });
+      const data = await res.json();
+      if (data.success) {
+        setCompactStats(data);
+        setStatusMessage(`Storage vacuumed! Reduced database by ${Math.round((1 - data.result.afterBytes / (data.result.beforeBytes || 1)) * 100)}% (current size: ${data.currentStats.sizeKb} KB).`);
+      }
+    } catch (err) {
+      console.error('Compaction failed:', err);
+    } finally {
+      setIsCompacting(false);
     }
   };
 
@@ -218,6 +236,52 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ onSaved }) => {
           </button>
         </div>
       </form>
+
+      {/* Production Storage & Scalability Vacuum Engine */}
+      <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider font-mono flex items-center gap-2">
+              <Database className="w-4 h-4 text-slate-700" />
+              <span>Storage Maintenance & Vacuum Engine</span>
+            </h3>
+            <p className="text-xs text-slate-600 mt-1">
+              Prunes old completed test tasks, bounds audit event logs to sliding windows, and optimizes disk I/O for high-concurrency production deployments.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleCompact}
+            disabled={isCompacting}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs border border-slate-300 shadow-2xs transition-all active:scale-95 shrink-0"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isCompacting ? 'animate-spin' : ''}`} />
+            <span>{isCompacting ? 'Vacuuming...' : 'Vacuum & Compact DB'}</span>
+          </button>
+        </div>
+
+        {compactStats && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 text-xs">
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl">
+              <div className="text-[10px] text-slate-500 uppercase font-bold">Storage Size</div>
+              <div className="text-sm font-black text-slate-900 font-mono mt-0.5">{compactStats.currentStats.sizeKb} KB</div>
+            </div>
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl">
+              <div className="text-[10px] text-slate-500 uppercase font-bold">Active Messages</div>
+              <div className="text-sm font-black text-slate-900 font-mono mt-0.5">{compactStats.currentStats.messagesCount}</div>
+            </div>
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl">
+              <div className="text-[10px] text-slate-500 uppercase font-bold">Total Tasks</div>
+              <div className="text-sm font-black text-slate-900 font-mono mt-0.5">{compactStats.currentStats.tasksCount}</div>
+            </div>
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl">
+              <div className="text-[10px] text-slate-500 uppercase font-bold">Audit Events</div>
+              <div className="text-sm font-black text-slate-900 font-mono mt-0.5">{compactStats.currentStats.auditEventsCount}</div>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

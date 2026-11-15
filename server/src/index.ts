@@ -9,6 +9,8 @@ import { ReminderScheduler } from './jobs/reminder-scheduler.js';
 import { apiRouter } from './routes/api.routes.js';
 import { webhookRouter } from './routes/webhook.routes.js';
 import { testSuiteRouter } from './routes/test-suite.routes.js';
+import { standardApiLimiter, webhookIngestLimiter } from './middleware/rate-limiter.js';
+import { store } from './db/store.js';
 
 // Register all PRD tools
 import './tools/gmail.js';
@@ -33,18 +35,30 @@ app.use(express.json({ limit: '10mb' }));
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {
+  const mem = process.memoryUsage();
   res.json({
-    status: 'ONLINE',
+    status: 'HEALTHY',
     product: 'Project Orbit',
-    version: '1.0.0-mvp',
-    timestamp: new Date().toISOString()
+    version: '2.0.0-production',
+    uptimeSeconds: Math.floor(process.uptime()),
+    timestamp: new Date().toISOString(),
+    database: store.getDbStats(),
+    memory: {
+      rssMb: Math.round(mem.rss / (1024 * 1024)),
+      heapUsedMb: Math.round(mem.heapUsed / (1024 * 1024))
+    },
+    integrations: {
+      hasGeminiApiKey: !!process.env.GEMINI_API_KEY,
+      hasWhatsappToken: !!process.env.WHATSAPP_ACCESS_TOKEN,
+      hasGoogleOAuth: !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET)
+    }
   });
 });
 
-// Mount Routes
-app.use('/api/webhook', webhookRouter);
+// Mount Routes with Production Rate Limiting
+app.use('/api/webhook', webhookIngestLimiter, webhookRouter);
 app.use('/api/test-suite', testSuiteRouter);
-app.use('/api', apiRouter);
+app.use('/api', standardApiLimiter, apiRouter);
 
 // Serve Web Console frontend if built
 import path from 'path';

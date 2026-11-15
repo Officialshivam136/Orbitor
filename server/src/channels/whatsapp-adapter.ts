@@ -7,6 +7,7 @@ import { store } from '../db/store.js';
 import { AgentOrchestrator } from '../orchestration/state-machine.js';
 import { User, Conversation } from '../types/index.js';
 import { VoiceTranscriber } from '../tools/voice.js';
+import { DEFAULT_INSTALLED_APPS } from '../db/seed.js';
 
 export class WhatsAppAdapter {
   private static VERIFY_TOKEN = process.env.WHATSAPP_VERIFY_TOKEN || 'orbit_pilot_verify_token_2026';
@@ -229,7 +230,7 @@ export class WhatsAppAdapter {
 
     // 3. Identity and Channel Binding (FR-01)
     let user = store.findUserByPhone(fromPhone);
-    let conversation: Conversation;
+    let conv: Conversation | undefined;
 
     if (!user) {
       // Check if user is known by format variations
@@ -248,37 +249,35 @@ export class WhatsAppAdapter {
         phone_hash: phoneHash,
         phone_masked: `+${fromPhone.substring(0, 3)}•••${fromPhone.slice(-4)}`,
         locale: 'en-US',
-        timezone: 'UTC',
-        status: 'ONBOARDING',
+        timezone: 'Asia/Kolkata',
+        wallet_balance_inr: 1500,
+        installed_apps: DEFAULT_INSTALLED_APPS,
+        status: 'ACTIVE',
         created_at: now,
         updated_at: now
       };
       store.saveUser(user);
 
       const convId = `conv_${uuidv4().substring(0, 8)}`;
-      conversation = {
+      conv = store.saveConversation({
         id: convId,
         user_id: user.id,
         channel: 'whatsapp',
         external_thread_id: fromPhone,
         last_interaction_at: now
-      };
-      store.saveConversation(conversation);
-
-      store.saveMessage({
-        id: `msg_onboard_${uuidv4().substring(0, 8)}`,
-        conversation_id: convId,
-        direction: 'OUTBOUND',
-        type: 'TEXT',
-        content: `👋 Welcome to Project Orbit! Your phone number (${user.phone_masked}) is registered. Please visit your Web Console to complete account setup and connect Google Workspace.`,
-        timestamp: now
       });
 
-      return { status: 200, body: 'ONBOARDING_TRIGGERED' };
+      // Send initial welcome greeting
+      await this.sendWhatsAppMessage(fromPhone, {
+        type: 'TEXT',
+        content: `👋 *Welcome to Project Orbit!* I am your autonomous AI assistant connected to your smartphone.\n\nYou can ask me to:\n✈️ Find flights & hold seats\n⚡ Order groceries from Zepto & Blinkit\n🎟️ Book tickets on BookMyShow\n✉️ Draft emails & sync Google Calendar\n\nHow can I help you right now?`
+      });
     }
 
     // Find or create conversation
-    let conv = store.getConversationByThread(user.id, fromPhone);
+    if (!conv) {
+      conv = store.getConversationByThread(user.id, fromPhone);
+    }
     if (!conv) {
       conv = store.saveConversation({
         id: `conv_${uuidv4().substring(0, 8)}`,

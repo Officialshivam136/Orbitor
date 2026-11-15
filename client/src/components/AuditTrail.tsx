@@ -8,6 +8,7 @@ interface AuditTrailProps {
 
 export const AuditTrail: React.FC<AuditTrailProps> = ({ auditEvents }) => {
   const [filterActor, setFilterActor] = useState<string>('ALL');
+  const [visibleLimit, setVisibleLimit] = useState<number>(50);
 
   const filtered = filterActor === 'ALL'
     ? auditEvents
@@ -75,7 +76,7 @@ export const AuditTrail: React.FC<AuditTrailProps> = ({ auditEvents }) => {
                   </td>
                 </tr>
               ) : (
-                filtered.map(evt => (
+                filtered.slice(0, visibleLimit).map(evt => (
                   <tr key={evt.id} className="hover:bg-slate-50/70 transition-colors">
                     <td className="py-3.5 px-5 font-mono text-[11px] text-slate-500 whitespace-nowrap">
                       {new Date(evt.timestamp).toLocaleTimeString()}
@@ -114,6 +115,20 @@ export const AuditTrail: React.FC<AuditTrailProps> = ({ auditEvents }) => {
             </tbody>
           </table>
         </div>
+
+        {/* Load More Pagination */}
+        {filtered.length > visibleLimit && (
+          <div className="p-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500 px-6">
+            <span>Showing top {visibleLimit} of {filtered.length} audit entries</span>
+            <button
+              type="button"
+              onClick={() => setVisibleLimit(l => l + 50)}
+              className="py-1.5 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-bold border border-slate-200 shadow-2xs transition-all active:scale-95"
+            >
+              Load 50 More ({filtered.length - visibleLimit} remaining)
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

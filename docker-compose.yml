@@ -1,0 +1,34 @@
+version: '3.8'
+
+services:
+  orbit-agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: project-orbit-agent
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      - PORT=3001
+      - NODE_ENV=production
+      - ORBIT_MODE=SANDBOX_SIMULATOR
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - WHATSAPP_PHONE_NUMBER_ID=${WHATSAPP_PHONE_NUMBER_ID:-}
+      - WHATSAPP_ACCESS_TOKEN=${WHATSAPP_ACCESS_TOKEN:-}
+      - WHATSAPP_VERIFY_TOKEN=${WHATSAPP_VERIFY_TOKEN:-orbit_pilot_verify_token_2026}
+      - WHATSAPP_APP_SECRET=${WHATSAPP_APP_SECRET:-orbit_app_secret_demo}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+    volumes:
+      - orbit_data:/app/server/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3001/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  orbit_data:
+    driver: local

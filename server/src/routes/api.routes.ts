@@ -451,3 +451,47 @@ apiRouter.get('/audit', (req: Request, res: Response) => {
   const events = store.getAuditEvents(DEMO_USER_ID);
   res.json({ success: true, events });
 });
+
+// 9. Production Observability & Maintenance APIs
+apiRouter.get('/metrics', (req: Request, res: Response) => {
+  const memory = process.memoryUsage();
+  const dbStats = store.getDbStats();
+
+  res.json({
+    success: true,
+    timestamp: new Date().toISOString(),
+    uptimeSeconds: Math.floor(process.uptime()),
+    system: {
+      nodeVersion: process.version,
+      platform: process.platform,
+      memoryRssMb: Math.round(memory.rss / (1024 * 1024)),
+      heapUsedMb: Math.round(memory.heapUsed / (1024 * 1024)),
+      heapTotalMb: Math.round(memory.heapTotal / (1024 * 1024))
+    },
+    database: dbStats,
+    throughput: {
+      activeConnections: eventBus.getClientCount?.() || 1
+    }
+  });
+});
+
+apiRouter.post('/admin/compact', (req: Request, res: Response) => {
+  const { maxMessages, maxAuditEvents, maxClosedTasks } = req.body || {};
+  const result = store.compactDatabase({
+    maxMessagesPerConversation: typeof maxMessages === 'number' ? maxMessages : 60,
+    maxAuditEvents: typeof maxAuditEvents === 'number' ? maxAuditEvents : 200,
+    maxClosedTasks: typeof maxClosedTasks === 'number' ? maxClosedTasks : 50
+  });
+
+  store.addAuditEvent({
+    id: `aud_${uuidv4().substring(0, 8)}`,
+    user_id: DEMO_USER_ID,
+    actor: 'SYSTEM',
+    action: 'DATABASE_COMPACTED',
+    status: 'SUCCESS',
+    payload_summary: `Storage vacuumed: ${Math.round(result.beforeBytes / 1024)}KB ➔ ${Math.round(result.afterBytes / 1024)}KB (${result.prunedMessages} msgs pruned)`,
+    timestamp: new Date().toISOString()
+  });
+
+  res.json({ success: true, result, currentStats: store.getDbStats() });
+});

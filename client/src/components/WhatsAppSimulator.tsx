@@ -71,6 +71,7 @@ export const WhatsAppSimulator: React.FC<WhatsAppSimulatorProps> = ({
   } | null>(null);
   const [upiPinInputs, setUpiPinInputs] = useState<{ [approvalId: string]: string }>({});
   const [copiedUpi, setCopiedUpi] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(40);
 
   const handleCopyUpi = (uri: string) => {
     navigator.clipboard.writeText(uri);
@@ -756,7 +757,20 @@ export const WhatsAppSimulator: React.FC<WhatsAppSimulatorProps> = ({
                   </span>
                 </div>
 
-                {messages.map(msg => {
+                {/* Performance Windowing: Load earlier history */}
+                {messages.length > visibleCount && (
+                  <div className="flex justify-center my-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setVisibleCount(c => c + 40)}
+                      className="text-[10px] font-bold text-slate-600 bg-white/95 hover:bg-white px-3 py-1 rounded-full border border-slate-200 shadow-2xs transition-all active:scale-95"
+                    >
+                      📜 Load Earlier Messages ({messages.length - visibleCount} more)
+                    </button>
+                  </div>
+                )}
+
+                {messages.slice(-visibleCount).map(msg => {
                   const isOutbound = msg.direction === 'OUTBOUND';
                   const time = new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
                   const isVoiceNote = msg.content.startsWith('🎙️ Voice Note');
