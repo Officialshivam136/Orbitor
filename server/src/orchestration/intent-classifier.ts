@@ -17,6 +17,9 @@ export type IntentType =
   | 'APPROVAL_DECISION'
   | 'BOOK_MOVIE_TICKETS'
   | 'PAYMENT_PIN_CONFIRMED'
+  | 'ORDER_QUICK_COMMERCE'
+  | 'SEARCH_FLIGHTS'
+  | 'BOOK_FLIGHT'
   | 'UNSUPPORTED_TASK'
   | 'CLARIFICATION_RESPONSE'
   | 'GENERAL_CHAT';
@@ -143,10 +146,78 @@ export class IntentClassifier {
       };
     }
 
-    // 3. Check for Non-Goals / Unsupported / High-Risk requests (PRD Page 3 & 4)
+    // 2c. Quick Commerce Order (Zepto & Blinkit Multi-App Ecosystem)
     if (
-      lower.includes('book a flight') ||
-      lower.includes('flight ticket') ||
+      lower.includes('zepto') ||
+      lower.includes('blinkit') ||
+      ((lower.includes('order') || lower.includes('buy') || lower.includes('deliver') || lower.includes('get')) &&
+       (lower.includes('milk') || lower.includes('bread') || lower.includes('grocery') || lower.includes('groceries') || lower.includes('eggs')))
+    ) {
+      const platform = lower.includes('blinkit') ? 'Blinkit' : 'Zepto';
+      return {
+        intent: 'ORDER_QUICK_COMMERCE',
+        confidence: 0.95,
+        riskCategory: 'HIGH',
+        entities: {
+          platform,
+          itemsQuery: raw,
+          deliveryAddress: 'Tower 4, Flat 1202, Bandra West, Mumbai'
+        },
+        missingFields: []
+      };
+    }
+
+    // 2d. Flight Search (Skyscanner & Live Flights)
+    if (
+      (lower.includes('flight') || lower.includes('skyscanner') || lower.includes('fly to') || lower.includes('rush from')) &&
+      (lower.includes('delhi') || lower.includes('mumbai') || lower.includes('show') || lower.includes('search') || lower.includes('rush') || lower.includes('evening') || lower.includes('today')) &&
+      !lower.startsWith('book the')
+    ) {
+      let origin = 'DEL';
+      let destination = 'BOM';
+      if (lower.includes('delhi') && lower.includes('mumbai')) {
+        origin = 'DEL';
+        destination = 'BOM';
+      }
+      return {
+        intent: 'SEARCH_FLIGHTS',
+        confidence: 0.95,
+        riskCategory: 'LOW',
+        entities: {
+          origin,
+          destination,
+          date: 'today',
+          timeOfDay: 'evening',
+          platform: 'Skyscanner'
+        },
+        missingFields: []
+      };
+    }
+
+    // 2e. Flight Booking Selection
+    if (
+      (lower.startsWith('book') || lower.includes('confirm flight') || lower.includes('option 1') || lower.includes('indigo') || lower.includes('6e-2045') || lower.includes('first flight')) &&
+      (lower.includes('flight') || lower.includes('indigo') || lower.includes('air india') || lower.includes('vistara') || lower.includes('6e-2045') || lower.includes('option'))
+    ) {
+      let flightNumber = '6E-2045';
+      if (lower.includes('ai-805') || lower.includes('air india')) flightNumber = 'AI-805';
+      else if (lower.includes('uk-995') || lower.includes('vistara')) flightNumber = 'UK-995';
+
+      return {
+        intent: 'BOOK_FLIGHT',
+        confidence: 0.95,
+        riskCategory: 'HIGH',
+        entities: {
+          flightNumber,
+          passengerName: 'Alex Mercer',
+          platform: 'Skyscanner'
+        },
+        missingFields: []
+      };
+    }
+
+    // 3. Check for Non-Goals / Autonomous financial checkout without gating
+    if (
       lower.includes('hotel reservation') ||
       lower.includes('table at restaurant') ||
       lower.includes('buy this on amazon') ||
@@ -160,7 +231,7 @@ export class IntentClassifier {
         entities: {},
         missingFields: [],
         rejectionReason:
-          'In compliance with Project Orbit MVP safety policies, autonomous financial transactions, purchases, and travel bookings are strictly non-goals and not permitted. You can ask me to research options or draft emails instead.'
+          'In compliance with Project Orbit safety policies, autonomous financial transactions and unapproved checkout are strictly non-goals and not permitted. All multi-app transactions (BookMyShow, Zepto, Blinkit, Skyscanner) must be previewed and gated behind your explicit cryptographic approval.'
       };
     }
 

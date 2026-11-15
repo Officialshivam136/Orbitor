@@ -18,6 +18,8 @@ import './tools/reminders.js';
 import './tools/memory.js';
 import './tools/document.js';
 import './tools/ticketing.js';
+import './tools/quick-commerce.js';
+import './tools/travel.js';
 
 // Load environment variables
 dotenv.config();

@@ -296,20 +296,6 @@ export function App() {
     }
   };
 
-  const handleSetWalletBalance = async (balance: number) => {
-    try {
-      await fetch('/api/user/wallet-balance', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ balance })
-      });
-      setWalletBalance(balance);
-      await fetchData();
-    } catch (err) {
-      console.error('Failed to update wallet balance:', err);
-    }
-  };
-
   const pendingApprovalsCount = approvals.filter(a => a.decision === 'PENDING').length;
 
   return (
@@ -333,8 +319,6 @@ export function App() {
             onReset={handleResetConversation}
             onUploadAudio={handleUploadAudio}
             onUploadFile={handleUploadFile}
-            walletBalance={walletBalance}
-            onSetWalletBalance={handleSetWalletBalance}
           />
         )}
 

@@ -1,18 +1,101 @@
 import crypto from 'crypto';
 import { store } from './store.js';
-import { User, Workspace, Integration, Conversation, MemoryItem, Reminder } from '../types/index.js';
+import { User, Workspace, Integration, Conversation, MemoryItem, Reminder, InstalledApp } from '../types/index.js';
 
 export const DEMO_USER_PHONE = '+15550192834';
 export const DEMO_USER_ID = 'usr_orbit_demo_01';
 export const DEMO_WORKSPACE_ID = 'ws_orbit_demo_01';
 export const DEMO_CONVERSATION_ID = 'conv_orbit_demo_01';
 
+export const DEFAULT_INSTALLED_APPS: InstalledApp[] = [
+  {
+    id: 'app_zepto',
+    name: 'Zepto',
+    category: 'QUICK_COMMERCE',
+    installed: true,
+    app_version: 'v5.12.0',
+    icon_emoji: '⚡',
+    default_payment: 'UPI',
+    linked_account: 'Connected (+91 98765 43210)'
+  },
+  {
+    id: 'app_blinkit',
+    name: 'Blinkit',
+    category: 'QUICK_COMMERCE',
+    installed: true,
+    app_version: 'v4.8.2',
+    icon_emoji: '🟡',
+    default_payment: 'WALLET',
+    linked_account: 'Connected (+91 98765 43210)'
+  },
+  {
+    id: 'app_skyscanner',
+    name: 'Skyscanner',
+    category: 'TRAVEL_FLIGHTS',
+    installed: true,
+    app_version: 'v7.4.1',
+    icon_emoji: '✈️',
+    default_payment: 'UPI',
+    linked_account: 'Verified Travel ID'
+  },
+  {
+    id: 'app_bookmyshow',
+    name: 'BookMyShow',
+    category: 'ENTERTAINMENT',
+    installed: true,
+    app_version: 'v14.0.1',
+    icon_emoji: '🎟️',
+    default_payment: 'WALLET',
+    linked_account: 'Balance: ₹1,500'
+  },
+  {
+    id: 'app_irctc',
+    name: 'IRCTC Rail Connect',
+    category: 'TRAVEL_FLIGHTS',
+    installed: true,
+    app_version: 'v4.1.9',
+    icon_emoji: '🚆',
+    default_payment: 'UPI',
+    linked_account: 'IRCTC User: alex_travels'
+  },
+  {
+    id: 'app_uber',
+    name: 'Uber',
+    category: 'MOBILITY',
+    installed: true,
+    app_version: 'v4.490.0',
+    icon_emoji: '🚗',
+    default_payment: 'UPI',
+    linked_account: 'Rating: 4.88 ★'
+  },
+  {
+    id: 'app_zomato',
+    name: 'Zomato',
+    category: 'FOOD',
+    installed: true,
+    app_version: 'v18.2.0',
+    icon_emoji: '🍔',
+    default_payment: 'UPI',
+    linked_account: 'Zomato Gold Active'
+  }
+];
+
 export function initializeDatabase() {
   let existingUser = store.getUser(DEMO_USER_ID);
 
-  if (existingUser && existingUser.wallet_balance_inr === undefined) {
-    existingUser.wallet_balance_inr = 1500;
-    store.saveUser(existingUser);
+  if (existingUser) {
+    let changed = false;
+    if (existingUser.wallet_balance_inr === undefined) {
+      existingUser.wallet_balance_inr = 1500;
+      changed = true;
+    }
+    if (!existingUser.installed_apps || existingUser.installed_apps.length === 0) {
+      existingUser.installed_apps = DEFAULT_INSTALLED_APPS;
+      changed = true;
+    }
+    if (changed) {
+      store.saveUser(existingUser);
+    }
   }
 
   if (!existingUser) {
@@ -27,6 +110,7 @@ export function initializeDatabase() {
       timezone: 'America/New_York',
       status: 'ACTIVE',
       wallet_balance_inr: 1500, // BookMyShow / District Wallet Balance (₹1,500)
+      installed_apps: DEFAULT_INSTALLED_APPS,
       created_at: now,
       updated_at: now
     };

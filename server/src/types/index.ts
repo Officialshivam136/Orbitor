@@ -2,6 +2,17 @@
 
 export type UserStatus = 'ACTIVE' | 'PAUSED' | 'REVOKED' | 'ONBOARDING';
 
+export interface InstalledApp {
+  id: string;
+  name: string;
+  category: 'QUICK_COMMERCE' | 'TRAVEL_FLIGHTS' | 'ENTERTAINMENT' | 'MOBILITY' | 'FOOD';
+  installed: boolean;
+  app_version?: string;
+  icon_emoji: string;
+  default_payment: 'WALLET' | 'UPI' | 'SAVED_CARD';
+  linked_account?: string;
+}
+
 export interface User {
   id: string;
   phone_hash: string;
@@ -10,6 +21,7 @@ export interface User {
   timezone: string;
   status: UserStatus;
   wallet_balance_inr?: number; // BookMyShow / Quick Pay wallet balance
+  installed_apps?: InstalledApp[];
   created_at: string;
   updated_at: string;
 }
@@ -148,12 +160,85 @@ export interface Task {
 export type ApprovalDecision = 'PENDING' | 'APPROVED' | 'DENIED' | 'EXPIRED' | 'CANCELLED';
 
 export interface ActionPreview {
-  action_type: 'EMAIL_SEND' | 'CALENDAR_CREATE' | 'REMINDER_CREATE' | 'MEMORY_DELETE' | 'DATA_PURGE' | 'MOVIE_TICKET_PURCHASE' | 'PAYMENT_GATEWAY_CHARGE';
+  action_type:
+    | 'EMAIL_SEND'
+    | 'CALENDAR_CREATE'
+    | 'REMINDER_CREATE'
+    | 'MEMORY_DELETE'
+    | 'DATA_PURGE'
+    | 'MOVIE_TICKET_PURCHASE'
+    | 'PAYMENT_GATEWAY_CHARGE'
+    | 'QUICK_COMMERCE_ORDER'
+    | 'FLIGHT_BOOKING';
   title: string;
   summary: string;
   recipient_or_target?: string;
   details: Record<string, any>;
   warning?: string;
+}
+
+export interface QuickCommerceItem {
+  id: string;
+  name: string;
+  brand: string;
+  quantity: string;
+  unit_price_inr: number;
+  count: number;
+  in_stock: boolean;
+}
+
+export interface QuickCommerceOrder {
+  order_id: string;
+  platform: 'Zepto' | 'Blinkit';
+  items: QuickCommerceItem[];
+  subtotal_inr: number;
+  delivery_fee_inr: number;
+  handling_fee_inr: number;
+  total_amount_inr: number;
+  delivery_address: string;
+  eta_minutes: number;
+  status: 'PLACED' | 'DISPATCHED' | 'DELIVERED';
+  tracking_link: string;
+}
+
+export interface FlightOption {
+  flight_number: string;
+  airline: string;
+  airline_code: string;
+  origin: string;
+  origin_city: string;
+  destination: string;
+  destination_city: string;
+  departure_time: string;
+  arrival_time: string;
+  duration: string;
+  stops: 'NON_STOP' | '1_STOP';
+  price_inr: number;
+  cabin_class: string;
+  available_seats: number;
+}
+
+export interface FlightBooking {
+  booking_id: string;
+  pnr: string;
+  airline: string;
+  flight_number: string;
+  origin: string;
+  origin_city: string;
+  destination: string;
+  destination_city: string;
+  date: string;
+  departure_time: string;
+  arrival_time: string;
+  passenger_name: string;
+  seat: string;
+  terminal: string;
+  gate?: string;
+  fare_inr: number;
+  taxes_fees_inr: number;
+  total_amount_inr: number;
+  status: 'CONFIRMED' | 'CHECKED_IN';
+  e_ticket_url: string;
 }
 
 export interface MovieShow {

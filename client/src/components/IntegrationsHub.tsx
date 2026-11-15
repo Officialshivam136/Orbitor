@@ -1,6 +1,6 @@
-import React from 'react';
-import { Integration } from '../types.js';
-import { Shield, CheckCircle2, XCircle, AlertTriangle, Key, ExternalLink, RefreshCw } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Integration, InstalledApp } from '../types.js';
+import { Shield, CheckCircle2, XCircle, AlertTriangle, Key, ExternalLink, RefreshCw, Smartphone, Zap, Plane, Film, Train, Car, Utensils } from 'lucide-react';
 
 interface IntegrationsHubProps {
   integrations: Integration[];
@@ -14,15 +14,115 @@ export const IntegrationsHub: React.FC<IntegrationsHubProps> = ({
   isLoading
 }) => {
   const googleIntegration = integrations.find(i => i.provider === 'google_workspace');
+  const [apps, setApps] = useState<InstalledApp[]>([]);
+  const [isTogglingApp, setIsTogglingApp] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/user/apps')
+      .then(r => r.json())
+      .then(d => {
+        if (d.success && d.apps) setApps(d.apps);
+      })
+      .catch(console.error);
+  }, []);
+
+  const handleToggleApp = async (appId: string, currentInstalled: boolean) => {
+    setIsTogglingApp(true);
+    try {
+      const res = await fetch('/api/user/apps/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ appId, installed: !currentInstalled })
+      });
+      const data = await res.json();
+      if (data.success && data.apps) {
+        setApps(data.apps);
+      }
+    } catch (err) {
+      console.error('Failed to toggle app:', err);
+    } finally {
+      setIsTogglingApp(false);
+    }
+  };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
+      {/* Overview Card */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-lg">
-        <h2 className="text-base font-bold text-white mb-1">Connected Service Integrations</h2>
+        <h2 className="text-base font-bold text-white mb-1">Universal Multi-App Ecosystem</h2>
         <p className="text-xs text-slate-400">
-          Project Orbit connects to official provider APIs using OAuth 2.0 and least-privilege scopes (PRD Section 7).
-          Credentials are strictly isolated outside the primary application database.
+          Project Orbit acts as an autonomous mobile bridge for apps installed on your device. When you ask on WhatsApp to order groceries or book flights, Orbit communicates directly with that app on your behalf, gates payment behind your cryptographic approval, and returns the confirmed receipt in chat.
         </p>
+      </div>
+
+      {/* Connected Phone Apps Shelf */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Smartphone className="w-5 h-5 text-emerald-400" />
+            <h3 className="text-sm font-bold text-white">Connected Phone Apps (On User Mobile Device)</h3>
+          </div>
+          <span className="text-xs text-slate-400">
+            {apps.filter(a => a.installed).length} of {apps.length} Apps Active on Phone
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {apps.map(app => (
+            <div
+              key={app.id}
+              className={`rounded-2xl p-4 border transition-all ${
+                app.installed
+                  ? 'bg-slate-900 border-slate-800 hover:border-slate-700 shadow-md'
+                  : 'bg-slate-950/60 border-slate-800/50 opacity-60'
+              }`}
+            >
+              <div className="flex items-start justify-between mb-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-xl shadow border border-slate-700/50">
+                    {app.icon_emoji}
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
+                      <span>{app.name}</span>
+                      {app.installed && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                      )}
+                    </h4>
+                    <span className="text-[10px] text-slate-400 font-mono">{app.app_version || 'Installed'}</span>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => handleToggleApp(app.id, app.installed)}
+                  disabled={isTogglingApp}
+                  className={`text-[10px] font-bold px-2.5 py-1 rounded-lg transition-colors border ${
+                    app.installed
+                      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20'
+                      : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-white'
+                  }`}
+                >
+                  {app.installed ? 'Installed' : 'Enable'}
+                </button>
+              </div>
+
+              <div className="bg-slate-950 rounded-xl p-2.5 text-[11px] space-y-1.5 border border-slate-800/80">
+                <div className="flex justify-between text-slate-400">
+                  <span>Linked Account:</span>
+                  <span className="text-slate-200 font-medium truncate max-w-[150px]">{app.linked_account}</span>
+                </div>
+                <div className="flex justify-between text-slate-400">
+                  <span>Default Payment:</span>
+                  <span className="text-emerald-400 font-mono text-[10px]">{app.default_payment}</span>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="border-t border-slate-800/80 pt-4">
+        <h3 className="text-sm font-bold text-white mb-4">Core Provider Integrations</h3>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

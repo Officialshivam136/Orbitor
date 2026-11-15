@@ -162,6 +162,41 @@ apiRouter.post('/user/wallet-balance', (req: Request, res: Response) => {
   res.json({ success: true, wallet_balance_inr: user.wallet_balance_inr });
 });
 
+// Connected Mobile Apps Ecosystem (Zepto, Blinkit, Skyscanner, BookMyShow, etc.)
+apiRouter.get('/user/apps', (req: Request, res: Response) => {
+  const user = store.getUser(DEMO_USER_ID);
+  res.json({ success: true, apps: user?.installed_apps || [] });
+});
+
+apiRouter.post('/user/apps/toggle', (req: Request, res: Response) => {
+  const { appId, installed } = req.body;
+  const user = store.getUser(DEMO_USER_ID);
+  if (!user) return res.status(404).json({ error: 'User not found' });
+
+  if (user.installed_apps) {
+    const target = user.installed_apps.find(a => a.id === appId);
+    if (target) {
+      target.installed = installed;
+      user.updated_at = new Date().toISOString();
+      store.saveUser(user);
+
+      store.addAuditEvent({
+        id: `aud_${uuidv4().substring(0, 8)}`,
+        user_id: user.id,
+        actor: 'USER',
+        action: 'MOBILE_APP_STATUS_UPDATED',
+        status: 'SUCCESS',
+        payload_summary: `Mobile app ${target.name} set to ${installed ? 'INSTALLED' : 'UNINSTALLED'} on user device`,
+        timestamp: new Date().toISOString()
+      });
+
+      return res.json({ success: true, apps: user.installed_apps });
+    }
+  }
+
+  res.status(404).json({ error: 'App not found in device registry' });
+});
+
 // 1. Current User & Workspace (FR-01, FR-09)
 apiRouter.get('/user', (req: Request, res: Response) => {
   const user = store.getUser(DEMO_USER_ID);

@@ -284,6 +284,40 @@ export const WhatsAppSimulator: React.FC<WhatsAppSimulatorProps> = ({
               </button>
 
               <button
+                onClick={() => handleQuickPrompt('Order 2 packets of Amul Gold Milk and a loaf of brown bread from Zepto')}
+                className="w-full text-left p-2.5 rounded-xl bg-gradient-to-r from-amber-950/40 to-slate-800 hover:from-amber-950/60 border border-amber-800/50 transition-all group ring-1 ring-amber-500/30"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-amber-400 font-bold group-hover:text-amber-300">
+                    ⚡ Zepto / Blinkit: 10-Min Delivery
+                  </span>
+                  <span className="text-[10px] uppercase font-bold text-amber-300 bg-amber-900/50 px-1.5 py-0.5 rounded">
+                    Grocery
+                  </span>
+                </div>
+                <div className="text-[11px] text-slate-300 mt-1 line-clamp-2">
+                  "Order 2 packets of Amul Gold Milk and a loaf of brown bread from Zepto"
+                </div>
+              </button>
+
+              <button
+                onClick={() => handleQuickPrompt('I need to rush from Delhi to Mumbai today evening. Show me the flights.')}
+                className="w-full text-left p-2.5 rounded-xl bg-gradient-to-r from-cyan-950/40 to-slate-800 hover:from-cyan-950/60 border border-cyan-800/50 transition-all group ring-1 ring-cyan-500/30"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-cyan-400 font-bold group-hover:text-cyan-300">
+                    ✈️ Skyscanner: Rush Delhi ➔ Mumbai
+                  </span>
+                  <span className="text-[10px] uppercase font-bold text-cyan-300 bg-cyan-900/50 px-1.5 py-0.5 rounded">
+                    Flights
+                  </span>
+                </div>
+                <div className="text-[11px] text-slate-300 mt-1 line-clamp-2">
+                  "I need to rush from Delhi to Mumbai today evening. Show me the flights."
+                </div>
+              </button>
+
+              <button
                 onClick={() => handleQuickPrompt('Draft a polite follow-up to the vendor about the pending quote.')}
                 className="w-full text-left p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/60 transition-all group"
               >

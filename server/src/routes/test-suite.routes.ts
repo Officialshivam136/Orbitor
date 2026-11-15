@@ -502,6 +502,163 @@ testSuiteRouter.post('/run', async (req: Request, res: Response) => {
     });
   }
 
+  // --- Test 11: Zepto 10-Minute Grocery Order (Quick Commerce Integration) ---
+  const t11Start = Date.now();
+  try {
+    const step1 = await AgentOrchestrator.handleInboundMessage({
+      userId: DEMO_USER_ID,
+      conversationId: DEMO_CONVERSATION_ID,
+      channel: 'web_simulator',
+      text: 'Order 2 packets of Amul Gold Milk and a loaf of brown bread from Zepto'
+    });
+
+    const isAwaitingApproval = step1.task?.status === 'AWAITING_APPROVAL';
+    const hasZepto = step1.replyMessage.content.includes('Zepto');
+    const hasItems = step1.replyMessage.content.includes('Milk') || step1.replyMessage.content.includes('Amul');
+
+    let orderPlacedOk = false;
+    let orderId = '';
+    if (isAwaitingApproval && step1.task) {
+      const step2 = await AgentOrchestrator.handleInboundMessage({
+        userId: DEMO_USER_ID,
+        conversationId: DEMO_CONVERSATION_ID,
+        channel: 'web_simulator',
+        text: 'approve'
+      });
+      orderPlacedOk = step2.task?.status === 'COMPLETED' && !!step2.task?.verification_details?.provider_response_id;
+      orderId = step2.task?.verification_details?.provider_response_id || '';
+    }
+
+    results.push({
+      id: 'TC-11',
+      category: 'Quick Commerce (Zepto & Blinkit)',
+      name: 'Zepto: 10-Minute Instant Grocery Order & Dark Store Dispatch',
+      description: 'Searches catalog on Zepto phone app, holds cart, previews billing & ETA, and confirms order upon user approval.',
+      passed: isAwaitingApproval && hasZepto && hasItems && orderPlacedOk && orderId.startsWith('ZEPTO-'),
+      durationMs: Date.now() - t11Start,
+      details: `Cart held: ${hasItems}, Gated by approval: ${isAwaitingApproval}, Order verified: ${orderPlacedOk} (ID: ${orderId})`
+    });
+  } catch (err: any) {
+    results.push({
+      id: 'TC-11',
+      category: 'Quick Commerce (Zepto & Blinkit)',
+      name: 'Zepto: Grocery Order Flow',
+      description: 'Instant delivery grocery order via Zepto',
+      passed: false,
+      durationMs: Date.now() - t11Start,
+      details: err.message
+    });
+  }
+
+  // --- Test 12: Blinkit Instant Delivery Order ---
+  const t12Start = Date.now();
+  try {
+    const step1 = await AgentOrchestrator.handleInboundMessage({
+      userId: DEMO_USER_ID,
+      conversationId: DEMO_CONVERSATION_ID,
+      channel: 'web_simulator',
+      text: 'Order 2 packets of milk from Blinkit'
+    });
+
+    const isAwaitingApproval = step1.task?.status === 'AWAITING_APPROVAL';
+    const hasBlinkit = step1.replyMessage.content.includes('Blinkit');
+
+    let orderPlacedOk = false;
+    let orderId = '';
+    if (isAwaitingApproval && step1.task) {
+      const step2 = await AgentOrchestrator.handleInboundMessage({
+        userId: DEMO_USER_ID,
+        conversationId: DEMO_CONVERSATION_ID,
+        channel: 'web_simulator',
+        text: 'approve'
+      });
+      orderPlacedOk = step2.task?.status === 'COMPLETED' && !!step2.task?.verification_details?.provider_response_id;
+      orderId = step2.task?.verification_details?.provider_response_id || '';
+    }
+
+    results.push({
+      id: 'TC-12',
+      category: 'Quick Commerce (Zepto & Blinkit)',
+      name: 'Blinkit: Instant Delivery Multi-App Switching',
+      description: 'Seamlessly switches to Blinkit on phone, builds cart, gates behind approval, and issues live tracking reference.',
+      passed: isAwaitingApproval && hasBlinkit && orderPlacedOk && orderId.startsWith('BLINKIT-'),
+      durationMs: Date.now() - t12Start,
+      details: `Blinkit selected: ${hasBlinkit}, Approved & Dispatched: ${orderPlacedOk} (ID: ${orderId})`
+    });
+  } catch (err: any) {
+    results.push({
+      id: 'TC-12',
+      category: 'Quick Commerce (Zepto & Blinkit)',
+      name: 'Blinkit: Grocery Flow',
+      description: 'Instant delivery grocery order via Blinkit',
+      passed: false,
+      durationMs: Date.now() - t12Start,
+      details: err.message
+    });
+  }
+
+  // --- Test 13: Skyscanner Flight Search & Multi-Turn Booking ---
+  const t13Start = Date.now();
+  try {
+    // Turn 1: Search live evening flights Delhi to Mumbai
+    const searchStep = await AgentOrchestrator.handleInboundMessage({
+      userId: DEMO_USER_ID,
+      conversationId: DEMO_CONVERSATION_ID,
+      channel: 'web_simulator',
+      text: 'I need to rush from Delhi to Mumbai today evening. Show me the flights.'
+    });
+
+    const hasFlightOptions =
+      searchStep.replyMessage.content.includes('DEL ➔ BOM') &&
+      searchStep.replyMessage.content.includes('6E-2045') &&
+      searchStep.replyMessage.content.includes('IndiGo');
+
+    // Turn 2: User selects IndiGo flight
+    const selectStep = await AgentOrchestrator.handleInboundMessage({
+      userId: DEMO_USER_ID,
+      conversationId: DEMO_CONVERSATION_ID,
+      channel: 'web_simulator',
+      text: 'Book the IndiGo flight'
+    });
+
+    const isAwaitingBookingApproval = selectStep.task?.status === 'AWAITING_APPROVAL';
+    const hasSeatLock = selectStep.replyMessage.content.includes('14D') || selectStep.replyMessage.content.includes('6E-2045');
+
+    // Turn 3: User approves flight purchase
+    let pnrConfirmed = false;
+    let pnr = '';
+    if (isAwaitingBookingApproval && selectStep.task) {
+      const approveStep = await AgentOrchestrator.handleInboundMessage({
+        userId: DEMO_USER_ID,
+        conversationId: DEMO_CONVERSATION_ID,
+        channel: 'web_simulator',
+        text: 'approve'
+      });
+      pnrConfirmed = approveStep.task?.status === 'COMPLETED' && !!approveStep.task?.verification_details?.provider_response_id;
+      pnr = approveStep.task?.verification_details?.provider_response_id || '';
+    }
+
+    results.push({
+      id: 'TC-13',
+      category: 'Travel & Mobility (Skyscanner & Flights)',
+      name: 'Skyscanner: Delhi to Mumbai Evening Flight Search & PNR Confirmation',
+      description: 'Queries Skyscanner on phone for evening flights, compares fares, locks seat 14D, gates payment, and issues verified PNR.',
+      passed: hasFlightOptions && isAwaitingBookingApproval && hasSeatLock && pnrConfirmed && pnr.includes('DELBOM'),
+      durationMs: Date.now() - t13Start,
+      details: `Flight search options returned: ${hasFlightOptions}, Seat locked: ${hasSeatLock}, PNR verified: ${pnrConfirmed} (PNR: ${pnr})`
+    });
+  } catch (err: any) {
+    results.push({
+      id: 'TC-13',
+      category: 'Travel & Mobility (Skyscanner & Flights)',
+      name: 'Skyscanner: Flight Flow',
+      description: 'Flight search and PNR booking via Skyscanner',
+      passed: false,
+      durationMs: Date.now() - t13Start,
+      details: err.message
+    });
+  }
+
   const allPassed = results.every(r => r.passed);
 
   res.json({

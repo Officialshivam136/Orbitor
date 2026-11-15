@@ -92,6 +92,9 @@ export class AgentOrchestrator {
       'REMINDER_CANCEL',
       'MEMORY_MANAGE',
       'BOOK_MOVIE_TICKETS',
+      'ORDER_QUICK_COMMERCE',
+      'SEARCH_FLIGHTS',
+      'BOOK_FLIGHT',
       'UNSUPPORTED_TASK'
     ].includes(intentResult.intent);
 
@@ -379,6 +382,40 @@ export class AgentOrchestrator {
           };
         }
       }
+      if (step.tool_name === 'quick_commerce_search_catalog') {
+        const d = execResult.data;
+        if (task.steps[i + 1]) {
+          task.steps[i + 1].input_params = {
+            ...task.steps[i + 1].input_params,
+            platform: d.platform,
+            items: d.items,
+            totalAmount: d.pricing.totalAmountInr,
+            deliveryAddress: d.deliveryAddress,
+            etaMinutes: d.etaMinutes
+          };
+        }
+        if (task.steps[i + 2]) {
+          task.steps[i + 2].input_params = {
+            ...task.steps[i + 2].input_params,
+            platform: d.platform,
+            totalAmount: d.pricing.totalAmountInr,
+            deliveryAddress: d.deliveryAddress,
+            itemsSummary: d.items.map((it: any) => `${it.count}x ${it.name}`).join(', '),
+            etaMinutes: d.etaMinutes,
+            idempotencyKey: `idem_${task.id}_quick_order`
+          };
+        }
+      }
+      if (step.tool_name === 'flight_hold_fare' && task.steps[i + 1]) {
+        const d = execResult.data;
+        task.steps[i + 1].input_params = {
+          ...task.steps[i + 1].input_params,
+          flightNumber: d.flightNumber,
+          passengerName: d.passengerName,
+          totalAmount: d.pricing.totalAmountInr,
+          idempotencyKey: `idem_${task.id}_flight_booking`
+        };
+      }
     }
 
     // All steps executed without approval required (e.g. Web Research or Reminder)
@@ -568,6 +605,33 @@ export class AgentOrchestrator {
         `🆔 *Booking ID:* \`${d.bookingId}\`\n` +
         `📱 *M-Ticket Reference:* \`${d.qrCode}\`\n\n` +
         `🍿 Enjoy your movie! Your digital ticket barcode has been saved to your BookMyShow account.`;
+    } else if (currentStep.tool_name === 'quick_commerce_place_order') {
+      const d = execResult.data;
+      completionText =
+        `⚡ *Order Confirmed on ${d.platform}!* 🛍️\n\n` +
+        `🛵 *Delivery Partner:* ${d.deliveryPartner} (${d.deliveryPartnerPhone})\n` +
+        `⏱️ *Estimated Arrival:* *${d.etaMinutes} minutes*\n` +
+        `📍 *Delivering to:* ${d.deliveryAddress}\n` +
+        `💰 *Total Paid:* ₹${d.totalPaid} (${d.paymentMethod})\n` +
+        `🔐 *Delivery OTP:* *${d.deliveryOtp}*\n` +
+        `🆔 *Order Reference:* \`${d.orderId}\`\n` +
+        `🗺️ *Live Tracking:* [Track your delivery](${d.trackingUrl})\n\n` +
+        `Your items are packed at the dark store and the rider is en route!`;
+    } else if (currentStep.tool_name === 'flight_confirm_booking') {
+      const d = execResult.data;
+      completionText =
+        `✈️ *Flight Booking Confirmed!* 🎫\n\n` +
+        `🛫 *Airline:* ${d.airline} (${d.flightNumber})\n` +
+        `📍 *Route:* ${d.origin} ➔ ${d.destination}\n` +
+        `🕒 *Timing:* Departure: *${d.departureTime}* | Arrival: *${d.arrivalTime}*\n` +
+        `👤 *Passenger:* ${d.passengerName}\n` +
+        `💺 *Seat:* ${d.seat} | 🚪 *Terminal / Gate:* ${d.terminal}, ${d.boardingGate}\n` +
+        `🧳 *Baggage:* ${d.baggageAllowance}\n` +
+        `💰 *Total Paid:* ₹${d.totalPaid} (Paid via ${d.paymentMethod})\n` +
+        `🆔 *Confirmed PNR:* *\`${d.pnr}\`*\n` +
+        `📄 *E-Ticket:* \`${d.eTicketNumber}\`\n` +
+        `🔗 *Boarding Pass Link:* [View Digital Pass](${d.eTicketUrl})\n\n` +
+        `Have a safe flight! Your e-ticket barcode is synced with your phone.`;
     } else {
       completionText = `✅ Action executed and verified by provider (${execResult.provider_reference}).`;
     }
@@ -812,6 +876,101 @@ export class AgentOrchestrator {
       };
     }
 
+    if (intent === 'ORDER_QUICK_COMMERCE') {
+      const platform = entities.platform || 'Zepto';
+      return {
+        summary: `Order grocery items from ${platform} connected on phone with 10-minute instant delivery.`,
+        risk: 'HIGH',
+        side_effects: [`Places instant delivery grocery order on ${platform} and charges account`],
+        steps: [
+          {
+            step_number: 1,
+            tool_name: 'quick_commerce_search_catalog',
+            description: `Check live stock and prices on ${platform}`,
+            risk_level: 'LOW',
+            requires_approval: false,
+            input_params: {
+              platform,
+              query: entities.itemsQuery || 'Amul Gold Milk, brown bread',
+              deliveryAddress: entities.deliveryAddress || 'Tower 4, Flat 1202, Bandra West, Mumbai'
+            }
+          },
+          {
+            step_number: 2,
+            tool_name: 'quick_commerce_create_cart',
+            description: `Hold cart and compute delivery fee on ${platform}`,
+            risk_level: 'LOW',
+            requires_approval: false,
+            input_params: {}
+          },
+          {
+            step_number: 3,
+            tool_name: 'quick_commerce_place_order',
+            description: `Confirm and place order on ${platform}`,
+            risk_level: 'HIGH',
+            requires_approval: true,
+            input_params: {}
+          }
+        ]
+      };
+    }
+
+    if (intent === 'SEARCH_FLIGHTS') {
+      return {
+        summary: `Search live flights from ${entities.origin || 'DEL'} to ${entities.destination || 'BOM'} for today evening via Skyscanner on phone.`,
+        risk: 'LOW',
+        side_effects: ['None (Read-only flight search)'],
+        steps: [
+          {
+            step_number: 1,
+            tool_name: 'flight_search_fares',
+            description: `Query Skyscanner for evening flights from ${entities.origin || 'DEL'} to ${entities.destination || 'BOM'}`,
+            risk_level: 'LOW',
+            requires_approval: false,
+            input_params: {
+              origin: entities.origin || 'DEL',
+              destination: entities.destination || 'BOM',
+              date: entities.date || 'today',
+              timeOfDay: entities.timeOfDay || 'evening'
+            }
+          }
+        ]
+      };
+    }
+
+    if (intent === 'BOOK_FLIGHT') {
+      const flightNum = entities.flightNumber || '6E-2045';
+      return {
+        summary: `Hold seat for flight ${flightNum} and confirm PNR booking upon user approval.`,
+        risk: 'HIGH',
+        side_effects: [`Books confirmed airline flight ${flightNum} and charges airfare`],
+        steps: [
+          {
+            step_number: 1,
+            tool_name: 'flight_hold_fare',
+            description: `Lock fare and hold seat for flight ${flightNum}`,
+            risk_level: 'LOW',
+            requires_approval: false,
+            input_params: {
+              flightNumber: flightNum,
+              passengerName: entities.passengerName || 'Alex Mercer'
+            }
+          },
+          {
+            step_number: 2,
+            tool_name: 'flight_confirm_booking',
+            description: `Confirm flight booking and issue PNR for ${flightNum}`,
+            risk_level: 'HIGH',
+            requires_approval: true,
+            input_params: {
+              flightNumber: flightNum,
+              passengerName: entities.passengerName || 'Alex Mercer'
+            }
+          }
+        ]
+      };
+    }
+
     // Default fallback
     return {
       summary: 'Process general conversational request.',
@@ -893,6 +1052,61 @@ export class AgentOrchestrator {
       };
     }
 
+    if (step.tool_name === 'quick_commerce_place_order') {
+      const platform = step.input_params.platform || 'Zepto';
+      const total = step.input_params.totalAmount || 142;
+      const address = step.input_params.deliveryAddress || 'Tower 4, Flat 1202, Bandra West, Mumbai';
+      const eta = step.input_params.etaMinutes || 10;
+      const items = step.input_params.itemsSummary || '2x Amul Gold Milk 500ml, 1x Whole Wheat Brown Bread';
+
+      return {
+        action_type: 'QUICK_COMMERCE_ORDER' as const,
+        title: `Confirm ${platform} Order (${eta}-Min Delivery)`,
+        summary:
+          `Orbit prepared your cart on *${platform}* for instant delivery to *${address}*:\n\n` +
+          `🛒 *Items:* ${items}\n` +
+          `⏱️ *Delivery Time:* ~*${eta} minutes*\n` +
+          `💰 *Total Amount:* *₹${total}* (Includes delivery & handling)\n` +
+          `💳 *Payment:* Auto-Pay via UPI / Phone Wallet`,
+        recipient_or_target: `${platform} Dark Store Delivery`,
+        details: {
+          platform,
+          items,
+          deliveryAddress: address,
+          etaMinutes: eta,
+          totalAmount: total
+        },
+        warning: `Approving will debit ₹${total} and dispatch the delivery partner immediately.`
+      };
+    }
+
+    if (step.tool_name === 'flight_confirm_booking') {
+      const flightNum = step.input_params.flightNumber || '6E-2045';
+      const total = step.input_params.totalAmount || 6464;
+      const passenger = step.input_params.passengerName || 'Alex Mercer';
+
+      return {
+        action_type: 'FLIGHT_BOOKING' as const,
+        title: `Confirm Flight Booking: ${flightNum}`,
+        summary:
+          `Orbit locked flight *${flightNum} (IndiGo)* from *DEL (Delhi T1D)* to *BOM (Mumbai T2)* for *Today Evening (06:30 PM)*:\n\n` +
+          `👤 *Passenger:* ${passenger}\n` +
+          `💺 *Seat:* 14D (Aisle Seat)\n` +
+          `🕒 *Departure:* 06:30 PM | *Arrival:* 08:45 PM (2h 15m Non-stop)\n` +
+          `💰 *Total Airfare & Taxes:* *₹${total}*\n` +
+          `💳 *Payment Method:* UPI Instant Auto-Pay`,
+        recipient_or_target: `IndiGo Airlines via Skyscanner`,
+        details: {
+          flightNumber: flightNum,
+          passengerName: passenger,
+          route: 'DEL ➔ BOM',
+          departure: '06:30 PM',
+          totalAmount: total
+        },
+        warning: `Approving will purchase the non-refundable flight ticket for ₹${total} and issue your PNR.`
+      };
+    }
+
     return {
       action_type: 'EMAIL_SEND' as const,
       title: 'Action Execution',
@@ -943,6 +1157,21 @@ export class AgentOrchestrator {
         text += `• [${m.category}] *${m.key}:* ${m.value}\n`;
       });
       text += `\n_You can inspect, edit, or delete these in the Web Console under Memory & Privacy._`;
+      return text;
+    }
+
+    if (task.intent === 'SEARCH_FLIGHTS' && lastStep?.result) {
+      const data = lastStep.result;
+      let text = `✈️ *Flight Options Found on Skyscanner (${data.route}):*\n`;
+      text += `📅 *Date:* ${data.date} (${data.timeOfDay}) | ⚡ Non-stop Flights Available\n\n`;
+      data.flights.forEach((f: any, i: number) => {
+        const isTop = f.flightNumber === data.recommendedFlightNumber;
+        text += `*${i + 1}. ${f.airline} (${f.flightNumber})* ${isTop ? '⭐ *[Recommended]*' : ''}\n`;
+        text += `   🕒 Departure: *${f.departureTime}* ➔ Arrival: *${f.arrivalTime}* (${f.duration})\n`;
+        text += `   💵 Fare: *₹${f.totalFareInr}* (${f.stops})\n`;
+        text += `   🧳 ${f.perks}\n\n`;
+      });
+      text += `👉 *To Book:* Reply *"Book IndiGo"* or *"Book Option 1"* to lock your seat, verify fare breakdown, and generate your confirmed PNR ticket!`;
       return text;
     }
 
