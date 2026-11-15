@@ -1,5 +1,5 @@
 // Project Orbit — 3D Interactive WebGL Neural Core
-// Powered by Three.js — Visualizes real-time agent neural states and particle flows
+// Powered by Three.js — Neutral Platinum & Obsidian Starlight Aesthetic
 
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
@@ -32,24 +32,24 @@ export const ThreeOrbitCore: React.FC<ThreeOrbitCoreProps> = ({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     mount.appendChild(renderer.domElement);
 
-    // 1. Central Core Wireframe Geometry (Icosahedron)
+    // 1. Central Core Wireframe Geometry (Icosahedron in Platinum Titanium)
     const coreGeo = new THREE.IcosahedronGeometry(4.8, 1);
     const coreMat = new THREE.MeshBasicMaterial({
-      color: 0x10b981,
+      color: 0xe4e4e7,
       wireframe: true,
       transparent: true,
-      opacity: 0.65
+      opacity: 0.55
     });
     const coreMesh = new THREE.Mesh(coreGeo, coreMat);
     scene.add(coreMesh);
 
-    // 2. Surrounding Neural Swarm Particles
+    // 2. Surrounding Neural Swarm Particles (Neutral Starlight Silver)
     const particleCount = 420;
     const particleGeo = new THREE.BufferGeometry();
     const positions = new Float32Array(particleCount * 3);
     const colors = new Float32Array(particleCount * 3);
 
-    const baseColor = new THREE.Color(0x06b6d4);
+    const baseColor = new THREE.Color(0xd4d4d8);
 
     for (let i = 0; i < particleCount; i++) {
       const radius = 6.5 + Math.random() * 5.5;
@@ -60,9 +60,9 @@ export const ThreeOrbitCore: React.FC<ThreeOrbitCoreProps> = ({
       positions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
       positions[i * 3 + 2] = radius * Math.cos(phi);
 
-      colors[i * 3] = baseColor.r + (Math.random() * 0.2 - 0.1);
-      colors[i * 3 + 1] = baseColor.g + (Math.random() * 0.2 - 0.1);
-      colors[i * 3 + 2] = baseColor.b + (Math.random() * 0.2 - 0.1);
+      colors[i * 3] = baseColor.r + (Math.random() * 0.15 - 0.075);
+      colors[i * 3 + 1] = baseColor.g + (Math.random() * 0.15 - 0.075);
+      colors[i * 3 + 2] = baseColor.b + (Math.random() * 0.15 - 0.075);
     }
 
     particleGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -72,19 +72,19 @@ export const ThreeOrbitCore: React.FC<ThreeOrbitCoreProps> = ({
       size: 0.28,
       vertexColors: true,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.8,
       blending: THREE.AdditiveBlending
     });
     const particleSystem = new THREE.Points(particleGeo, particleMat);
     scene.add(particleSystem);
 
-    // 3. Equatorial Orbital Rings (Cyan & Emerald)
+    // 3. Equatorial Orbital Rings (Titanium Silver)
     const ringGeo = new THREE.RingGeometry(8.2, 8.35, 64);
     const ringMat = new THREE.MeshBasicMaterial({
-      color: 0x34d399,
+      color: 0xa1a1aa,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.4
+      opacity: 0.35
     });
     const ring1 = new THREE.Mesh(ringGeo, ringMat);
     ring1.rotation.x = Math.PI / 3;
@@ -98,93 +98,99 @@ export const ThreeOrbitCore: React.FC<ThreeOrbitCoreProps> = ({
     // Mouse Tracking for Interactive 3D Parallax
     let targetRotationX = 0;
     let targetRotationY = 0;
-    let mouseX = 0;
-    let mouseY = 0;
 
     const handleMouseMove = (event: MouseEvent) => {
       const rect = mount.getBoundingClientRect();
-      mouseX = ((event.clientX - rect.left) / width) * 2 - 1;
-      mouseY = -(((event.clientY - rect.top) / height) * 2 - 1);
-      targetRotationY = mouseX * 0.6;
-      targetRotationX = mouseY * 0.6;
+      const x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      const y = -(((event.clientY - rect.top) / rect.height) * 2 - 1);
+
+      targetRotationX = y * 0.45;
+      targetRotationY = x * 0.45;
     };
 
-    mount.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mousemove', handleMouseMove);
+
+    // Responsive Resize Handler
+    const handleResize = () => {
+      if (!mount) return;
+      const newWidth = mount.clientWidth;
+      camera.aspect = newWidth / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(newWidth, height);
+    };
+
+    window.addEventListener('resize', handleResize);
 
     // Animation Loop
-    let animationId: number;
+    let animationFrameId: number;
     let clock = new THREE.Clock();
 
     const animate = () => {
-      animationId = requestAnimationFrame(animate);
-      const elapsedTime = clock.getElapsedTime();
+      animationFrameId = requestAnimationFrame(animate);
 
-      // Dynamic color & speed response to agent state
-      let speedMultiplier = 1;
-      if (agentState === 'PLANNING' || agentState === 'RUNNING') {
-        speedMultiplier = 2.8;
-        coreMat.color.setHex(0xf59e0b); // Amber
-        (ring1.material as THREE.MeshBasicMaterial).color.setHex(0xf59e0b);
+      const delta = clock.getDelta();
+
+      // State-dependent rotation speed and color transitions
+      let targetSpeed = 0.01;
+      let targetColor = new THREE.Color(0xd4d4d8);
+
+      if (agentState === 'PLANNING') {
+        targetColor.setHex(0x818cf8); // Electric Indigo
+        targetSpeed = 0.022;
       } else if (agentState === 'AWAITING_APPROVAL') {
-        speedMultiplier = 0.8;
-        const pulse = 0.5 + Math.sin(elapsedTime * 6) * 0.35;
-        coreMat.color.setHex(0xf43f5e); // Rose / Pink
-        coreMat.opacity = pulse;
-        (ring1.material as THREE.MeshBasicMaterial).color.setHex(0xf43f5e);
+        targetColor.setHex(0xf59e0b); // Warm Amber
+        targetSpeed = 0.008;
+      } else if (agentState === 'RUNNING') {
+        targetColor.setHex(0x38bdf8); // Sky Silver
+        targetSpeed = 0.032;
       } else if (agentState === 'COMPLETED') {
-        speedMultiplier = 1.4;
-        coreMat.color.setHex(0x10b981); // Emerald
-        (ring1.material as THREE.MeshBasicMaterial).color.setHex(0x10b981);
+        targetColor.setHex(0xffffff); // Pure Pearl White
+        targetSpeed = 0.01;
       } else {
-        speedMultiplier = 1;
-        coreMat.color.setHex(0x10b981); // Emerald
-        (ring1.material as THREE.MeshBasicMaterial).color.setHex(0x06b6d4); // Cyan
+        // IDLE
+        targetColor.setHex(0xe4e4e7); // Platinum
+        targetSpeed = 0.01;
       }
 
-      // Smooth rotation with parallax
-      coreMesh.rotation.x += 0.006 * speedMultiplier;
-      coreMesh.rotation.y += 0.009 * speedMultiplier;
+      // Smooth color transition
+      coreMat.color.lerp(targetColor, 0.05);
 
-      particleSystem.rotation.y -= 0.003 * speedMultiplier;
-      particleSystem.rotation.x += 0.001 * speedMultiplier;
+      // Core rotation with interactive mouse parallax
+      coreMesh.rotation.x += (targetRotationX - coreMesh.rotation.x) * 0.08 + targetSpeed * 0.6;
+      coreMesh.rotation.y += (targetRotationY - coreMesh.rotation.y) * 0.08 + targetSpeed;
 
-      ring1.rotation.z += 0.008 * speedMultiplier;
-      ring2.rotation.z -= 0.006 * speedMultiplier;
+      particleSystem.rotation.y += targetSpeed * 0.7;
+      particleSystem.rotation.x += targetSpeed * 0.3;
 
-      // Inertial damping towards target mouse orientation
-      scene.rotation.y += (targetRotationY - scene.rotation.y) * 0.05;
-      scene.rotation.x += (targetRotationX - scene.rotation.x) * 0.05;
+      ring1.rotation.z += targetSpeed * 0.5;
+      ring2.rotation.z -= targetSpeed * 0.5;
 
       renderer.render(scene, camera);
     };
 
     animate();
 
-    const handleResize = () => {
-      if (!mount) return;
-      const w = mount.clientWidth;
-      camera.aspect = w / height;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, height);
-    };
-
-    window.addEventListener('resize', handleResize);
-
     return () => {
-      cancelAnimationFrame(animationId);
+      window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('resize', handleResize);
-      mount.removeEventListener('mousemove', handleMouseMove);
-      renderer.dispose();
-      if (mount.contains(renderer.domElement)) {
+      cancelAnimationFrame(animationFrameId);
+      if (mount && renderer.domElement) {
         mount.removeChild(renderer.domElement);
       }
+      renderer.dispose();
+      coreGeo.dispose();
+      coreMat.dispose();
+      particleGeo.dispose();
+      particleMat.dispose();
+      ringGeo.dispose();
+      ringMat.dispose();
     };
   }, [agentState, height]);
 
   return (
     <div
       ref={mountRef}
-      className={`relative w-full overflow-hidden flex items-center justify-center pointer-events-auto cursor-grab active:cursor-grabbing ${className}`}
+      className={`relative w-full overflow-hidden select-none ${className}`}
       style={{ height: `${height}px` }}
     />
   );

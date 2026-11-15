@@ -85,162 +85,140 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ onSaved }) => {
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-lg">
-        <h2 className="text-base font-bold text-white mb-1">Configuration & Credentials Manager</h2>
-        <p className="text-xs text-slate-400">
-          Configure production provider credentials or evaluate using the built-in deterministic sandbox engine. Secrets are isolated and never logged.
+      <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 shadow-xl">
+        <h2 className="text-base font-extrabold text-white mb-1">Configuration & Credentials Studio</h2>
+        <p className="text-xs text-zinc-400 leading-relaxed">
+          Manage your production and sandbox keys. You can operate in local simulation mode or connect official Meta Cloud API & Google OAuth keys.
         </p>
       </div>
 
       {statusMessage && (
-        <div className="p-3 rounded-xl bg-emerald-950/40 border border-emerald-800/60 text-emerald-300 text-xs flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+        <div className="bg-zinc-800 border border-zinc-700 text-zinc-200 rounded-2xl p-4 text-xs font-semibold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-zinc-100" />
           <span>{statusMessage}</span>
         </div>
       )}
 
       <form onSubmit={handleSave} className="space-y-6">
-        {/* Execution Mode Selector */}
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-lg space-y-4">
-          <h3 className="text-sm font-bold text-white flex items-center gap-2">
-            <Globe className="w-4 h-4 text-emerald-400" />
-            <span>Agent Operating Mode</span>
+        {/* Runtime Mode Selector */}
+        <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 shadow-xl space-y-4">
+          <h3 className="text-xs font-bold text-white uppercase tracking-wider font-mono">
+            Environment Operating Mode
           </h3>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div
               onClick={() => setMode('SANDBOX_SIMULATOR')}
-              className={`p-4 rounded-xl border cursor-pointer transition-all ${
+              className={`p-4 rounded-2xl border cursor-pointer transition-all ${
                 mode === 'SANDBOX_SIMULATOR'
-                  ? 'bg-slate-800 border-emerald-500 shadow-md ring-1 ring-emerald-500/30'
-                  : 'bg-slate-950 border-slate-800 hover:border-slate-700'
+                  ? 'bg-zinc-800 border-white ring-1 ring-white/20'
+                  : 'bg-zinc-950 border-zinc-800 hover:bg-zinc-850'
               }`}
             >
               <div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-bold text-emerald-400">Sandbox Simulator (Recommended for Demo)</span>
-                {mode === 'SANDBOX_SIMULATOR' && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
+                <span className="font-bold text-xs text-white">🧪 Sandbox Simulator Node</span>
+                {mode === 'SANDBOX_SIMULATOR' && (
+                  <span className="w-2 h-2 rounded-full bg-white"></span>
+                )}
               </div>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Uses local deterministic intent parsing and offline provider sandboxes. Zero external API keys or Meta accounts required to run 100% of features.
+              <p className="text-[11px] text-zinc-400 leading-relaxed">
+                Internal testing with high-fidelity mock tools, instant verification, and zero API costs.
               </p>
             </div>
 
             <div
               onClick={() => setMode('PRODUCTION_CLOUD')}
-              className={`p-4 rounded-xl border cursor-pointer transition-all ${
+              className={`p-4 rounded-2xl border cursor-pointer transition-all ${
                 mode === 'PRODUCTION_CLOUD'
-                  ? 'bg-slate-800 border-emerald-500 shadow-md ring-1 ring-emerald-500/30'
-                  : 'bg-slate-950 border-slate-800 hover:border-slate-700'
+                  ? 'bg-zinc-800 border-white ring-1 ring-white/20'
+                  : 'bg-zinc-950 border-zinc-800 hover:bg-zinc-850'
               }`}
             >
               <div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-bold text-blue-400">Production Cloud Mode</span>
-                {mode === 'PRODUCTION_CLOUD' && <CheckCircle2 className="w-4 h-4 text-blue-400" />}
+                <span className="font-bold text-xs text-white">⚡ Production Cloud API</span>
+                {mode === 'PRODUCTION_CLOUD' && (
+                  <span className="w-2 h-2 rounded-full bg-white"></span>
+                )}
               </div>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Connects live Meta WhatsApp Cloud API and Google Workspace APIs. Dispatches actual WhatsApp messages and syncs live email/calendar.
+              <p className="text-[11px] text-zinc-400 leading-relaxed">
+                Connect live Meta WhatsApp Cloud Webhooks and live Google OAuth 2.0 endpoints.
               </p>
             </div>
           </div>
         </div>
 
-        {/* LLM Gateway Provider */}
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-lg space-y-4">
-          <h3 className="text-sm font-bold text-white flex items-center gap-2">
-            <Key className="w-4 h-4 text-emerald-400" />
-            <span>LLM Model Gateway (Google Gemini API)</span>
-          </h3>
+        {/* Gemini API Key */}
+        <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 shadow-xl space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-bold text-white uppercase tracking-wider font-mono">
+              Google Gemini LLM Credentials
+            </h3>
+            <span className={`text-[10px] font-mono px-2.5 py-0.5 rounded-full ${
+              config?.hasGeminiKey ? 'bg-zinc-800 text-zinc-200 border border-zinc-700' : 'bg-zinc-950 text-zinc-500 border border-zinc-800'
+            }`}>
+              {config?.hasGeminiKey ? 'KEY CONFIGURED' : 'RUNNING LOCAL FALLBACK'}
+            </span>
+          </div>
 
           <div>
-            <label className="text-xs text-slate-400 block mb-1">Gemini API Key</label>
-            <div className="relative">
-              <input
-                type="password"
-                value={geminiApiKey}
-                onChange={e => setGeminiApiKey(e.target.value)}
-                placeholder={config?.hasGeminiKey ? `Active (${config.geminiApiKeyMasked})` : 'Enter AI Studio Gemini API Key...'}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500"
-              />
-            </div>
-            <p className="text-[11px] text-slate-500 mt-1">
-              Supports Gemini 1.5 Flash / Pro. When not set, the built-in deterministic engine powers all task understanding with zero latency.
-            </p>
+            <label className="text-xs text-zinc-400 block mb-1">Gemini API Key</label>
+            <input
+              type="password"
+              value={geminiApiKey}
+              onChange={e => setGeminiApiKey(e.target.value)}
+              placeholder={config?.hasGeminiKey ? '••••••••••••••••••••••••' : 'AIzaSy... (Leave empty to use local engine)'}
+              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-zinc-500 font-mono"
+            />
           </div>
         </div>
 
-        {/* WhatsApp Business Platform Cloud API */}
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-lg space-y-4">
-          <h3 className="text-sm font-bold text-white flex items-center gap-2">
-            <Smartphone className="w-4 h-4 text-emerald-400" />
-            <span>Meta WhatsApp Business Platform Credentials</span>
+        {/* WhatsApp Meta Cloud API */}
+        <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-6 shadow-xl space-y-4">
+          <h3 className="text-xs font-bold text-white uppercase tracking-wider font-mono">
+            Meta WhatsApp Cloud API Configuration
           </h3>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="text-xs text-slate-400 block mb-1">Phone Number ID</label>
+              <label className="text-xs text-zinc-400 block mb-1">WhatsApp Phone Number ID</label>
               <input
                 type="text"
                 value={whatsappPhoneId}
                 onChange={e => setWhatsappPhoneId(e.target.value)}
-                placeholder="e.g. 109842095829102"
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500"
+                placeholder="e.g. 109823487123984"
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-zinc-500 font-mono"
               />
             </div>
 
             <div>
-              <label className="text-xs text-slate-400 block mb-1">Webhook Verify Token</label>
+              <label className="text-xs text-zinc-400 block mb-1">Verify Token (Webhook Challenge)</label>
               <input
                 type="text"
                 value={whatsappVerifyToken}
                 onChange={e => setWhatsappVerifyToken(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500"
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-zinc-500 font-mono"
               />
             </div>
 
             <div className="md:col-span-2">
-              <label className="text-xs text-slate-400 block mb-1">WhatsApp System User Access Token</label>
+              <label className="text-xs text-zinc-400 block mb-1">System User Access Token</label>
               <input
                 type="password"
                 value={whatsappAccessToken}
                 onChange={e => setWhatsappAccessToken(e.target.value)}
-                placeholder={config?.hasWhatsappToken ? 'Token configured (Leave blank to keep)' : 'EAABw...'}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500"
+                placeholder={config?.hasWhatsappToken ? '••••••••••••••••••••••••' : 'EAAG...'}
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-zinc-500 font-mono"
               />
-            </div>
-          </div>
-
-          {/* Webhook Callback Info Box */}
-          <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 text-xs space-y-2">
-            <div className="font-semibold text-slate-300">Meta Webhook Configuration Details:</div>
-            <div className="flex items-center justify-between text-slate-400 bg-slate-900 p-2 rounded-lg font-mono text-[11px]">
-              <span>Callback URL: https://your-server.com/api/webhook/whatsapp</span>
-              <button
-                type="button"
-                onClick={() => copyToClipboard('https://your-server.com/api/webhook/whatsapp', 'url')}
-                className="text-emerald-400 hover:text-emerald-300 text-[10px]"
-              >
-                {copiedField === 'url' ? 'Copied!' : 'Copy'}
-              </button>
-            </div>
-            <div className="flex items-center justify-between text-slate-400 bg-slate-900 p-2 rounded-lg font-mono text-[11px]">
-              <span>Verify Token: {whatsappVerifyToken}</span>
-              <button
-                type="button"
-                onClick={() => copyToClipboard(whatsappVerifyToken, 'token')}
-                className="text-emerald-400 hover:text-emerald-300 text-[10px]"
-              >
-                {copiedField === 'token' ? 'Copied!' : 'Copy'}
-              </button>
             </div>
           </div>
         </div>
 
         {/* Save Button */}
-        <div className="flex justify-end">
+        <div className="flex justify-end pt-2">
           <button
             type="submit"
             disabled={isSaving}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg shadow-emerald-600/25 transition-all"
+            className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-zinc-100 hover:bg-white text-zinc-950 font-bold text-xs shadow-xl transition-all active:scale-95"
           >
             <Save className="w-4 h-4" />
             <span>{isSaving ? 'Saving...' : 'Save Configuration'}</span>
