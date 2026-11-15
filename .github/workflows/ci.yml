@@ -1,0 +1,47 @@
+name: Project Orbit Production CI
+
+on:
+  push:
+    branches: [ master, main ]
+  pull_request:
+    branches: [ master, main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Root Dependencies
+        run: npm ci || npm install
+
+      - name: Install Server Dependencies
+        run: cd server && npm ci || npm install
+
+      - name: Install Client Dependencies
+        run: cd client && npm ci || npm install
+
+      - name: Build Server (TypeScript Compile)
+        run: cd server && npm run build
+
+      - name: Build Client (Vite Bundle)
+        run: cd client && npm run build
+
+      - name: Start Orbit Server
+        run: |
+          cd server
+          npm start &
+          sleep 5
+
+      - name: Run 14-Scenario Acceptance Test Suite
+        run: node scripts/test-runner.js
+        env:
+          ORBIT_SERVER_URL: http://localhost:3001
