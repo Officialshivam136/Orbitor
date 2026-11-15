@@ -42,6 +42,80 @@ export class WhatsAppAdapter {
   }
 
   /**
+   * Immediately marks incoming message as read (blue ticks) within 200ms
+   */
+  private static async markMessageAsRead(messageId?: string) {
+    const token = process.env.WHATSAPP_CLOUD_API_TOKEN;
+    const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+    if (token && phoneId && messageId) {
+      try {
+        await fetch(`https://graph.facebook.com/v19.0/${phoneId}/messages`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            messaging_product: 'whatsapp',
+            status: 'read',
+            message_id: messageId
+          })
+        });
+      } catch (err) {
+        // non-blocking
+      }
+    }
+  }
+
+  /**
+   * Dispatches outbound message or interactive buttons to Meta Cloud API
+   */
+  static async sendWhatsAppMessage(toPhone: string, message: any) {
+    const token = process.env.WHATSAPP_CLOUD_API_TOKEN;
+    const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+    if (!token || !phoneId) return; // In simulator mode, skip external Meta call
+
+    const normalizedTo = toPhone.replace(/^\+/, '');
+    const url = `https://graph.facebook.com/v19.0/${phoneId}/messages`;
+
+    let payload: any = {
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to: normalizedTo
+    };
+
+    if (message.type === 'INTERACTIVE_BUTTONS' && message.metadata?.buttons) {
+      payload.type = 'interactive';
+      payload.interactive = {
+        type: 'button',
+        body: { text: message.content },
+        action: {
+          buttons: message.metadata.buttons.map((b: any) => ({
+            type: 'reply',
+            reply: { id: b.id, title: b.title }
+          }))
+        }
+      };
+    } else {
+      payload.type = 'text';
+      payload.text = { preview_url: false, body: message.content };
+    }
+
+    try {
+      await fetch(url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      });
+    } catch (err) {
+      console.warn('Failed to send outbound WhatsApp message via Cloud API:', err);
+    }
+  }
+
+  /**
    * Handles Meta webhook verification challenge (GET /webhook)
    */
   static handleVerificationChallenge(params: {
@@ -185,14 +259,20 @@ export class WhatsAppAdapter {
       });
     }
 
+    // 0. Instant read receipt acknowledgment (< 200ms)
+    this.markMessageAsRead(externalMessageId);
+
     // 4. Pass into Orchestration State Machine
-    await AgentOrchestrator.handleInboundMessage({
+    const result = await AgentOrchestrator.handleInboundMessage({
       userId: user.id,
       conversationId: conv.id,
       channel: 'whatsapp',
       text: messageText,
       externalMessageId
     });
+
+    // 5. Send outbound message/buttons to Meta Cloud API
+    await this.sendWhatsAppMessage(fromPhone, result.replyMessage);
 
     return { status: 200, body: 'PROCESSED' };
   }

@@ -134,6 +134,17 @@ export function App() {
   // Handlers
   const handleSendMessage = async (text: string) => {
     setIsLoading(true);
+    // Instant optimistic UI update (0ms perceived latency)
+    const optimisticMsg: Message = {
+      id: `temp_opt_${Date.now()}`,
+      conversation_id: 'conv_orbit_demo_01',
+      direction: 'INBOUND',
+      type: 'TEXT',
+      content: text,
+      timestamp: new Date().toISOString()
+    };
+    setMessages(prev => [...prev, optimisticMsg]);
+
     try {
       await fetch('/api/messages/send', {
         method: 'POST',
@@ -299,7 +310,11 @@ export function App() {
   const pendingApprovalsCount = approvals.filter(a => a.decision === 'PENDING').length;
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans relative selection:bg-emerald-500 selection:text-black">
+      {/* Dynamic 3D Ambient Glow Backdrops */}
+      <div className="fixed top-0 left-1/4 w-[500px] h-[500px] bg-emerald-500/10 rounded-full blur-[140px] pointer-events-none -z-10"></div>
+      <div className="fixed bottom-10 right-1/4 w-[500px] h-[500px] bg-indigo-500/10 rounded-full blur-[140px] pointer-events-none -z-10"></div>
+      <div className="fixed top-1/2 right-10 w-[300px] h-[300px] bg-sky-500/5 rounded-full blur-[100px] pointer-events-none -z-10"></div>
       <Header
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -319,6 +334,20 @@ export function App() {
             onReset={handleResetConversation}
             onUploadAudio={handleUploadAudio}
             onUploadFile={handleUploadFile}
+            walletBalance={walletBalance}
+            onSetWalletBalance={async (bal) => {
+              setWalletBalance(bal);
+              try {
+                await fetch('/api/user/wallet-balance', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ balance: bal })
+                });
+                await fetchData();
+              } catch (err) {
+                console.error('Failed to update wallet balance:', err);
+              }
+            }}
           />
         )}
 

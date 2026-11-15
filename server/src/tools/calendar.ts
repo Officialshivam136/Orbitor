@@ -14,7 +14,7 @@ interface CalendarEvent {
 }
 
 // In-memory calendar events database for the user
-const MOCK_CALENDAR: CalendarEvent[] = [
+const INITIAL_CALENDAR: CalendarEvent[] = [
   {
     id: 'cal_existing_01',
     title: 'Weekly Leadership Standup',
@@ -32,6 +32,12 @@ const MOCK_CALENDAR: CalendarEvent[] = [
     htmlLink: 'https://calendar.google.com/calendar/event?eid=sprintreview'
   }
 ];
+
+let MOCK_CALENDAR: CalendarEvent[] = [...INITIAL_CALENDAR];
+
+export function resetMockCalendar() {
+  MOCK_CALENDAR = [...INITIAL_CALENDAR];
+}
 
 export const calendarCheckAvailabilityTool: ToolDefinition = {
   name: 'calendar_check_availability',

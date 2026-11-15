@@ -9,6 +9,7 @@ import { ApprovalService } from '../approvals/approval-service.js';
 import { PromptGuard } from '../orchestration/prompt-guard.js';
 import { WhatsAppAdapter } from '../channels/whatsapp-adapter.js';
 import { VoiceTranscriber } from '../tools/voice.js';
+import { resetMockCalendar } from '../tools/calendar.js';
 import { DEMO_USER_ID, DEMO_CONVERSATION_ID } from '../db/seed.js';
 
 export const testSuiteRouter = Router();
@@ -27,6 +28,7 @@ testSuiteRouter.post('/run', async (req: Request, res: Response) => {
   const results: TestResultItem[] = [];
 
   // Reset any in-flight tasks to clean slate for deterministic testing
+  resetMockCalendar();
   const existingTasks = store.getTasksByUser(DEMO_USER_ID);
   for (const t of existingTasks) {
     if (t.status === 'AWAITING_APPROVAL' || t.status === 'NEEDS_INPUT' || t.status === 'RUNNING') {
