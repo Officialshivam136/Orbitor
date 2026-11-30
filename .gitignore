@@ -41,3 +41,6 @@ Desktop.ini
 # Coverage and testing artifacts
 coverage/
 .nyc_output/
+
+# Encrypted OAuth token vault
+server/data/token_vault.enc.json

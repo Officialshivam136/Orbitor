@@ -1,9 +1,10 @@
 // Project Orbit — Server Entry Point
 // Implements PRD Section 7, 8, 9, 10, 11
 
+// Must be first: ES imports are hoisted, so .env has to load before any module reads process.env
+import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
 import { initializeDatabase } from './db/seed.js';
 import { ReminderScheduler } from './jobs/reminder-scheduler.js';
 import { apiRouter } from './routes/api.routes.js';
@@ -23,15 +24,32 @@ import './tools/ticketing.js';
 import './tools/quick-commerce.js';
 import './tools/travel.js';
 
-// Load environment variables
-dotenv.config();
-
 const app = express();
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3001;
 
+// Tunnel guard: requests that arrive through a public tunnel (Cloudflare / ngrok / any proxy)
+// carry forwarding headers. The /api surface has no login, so only the signed WhatsApp
+// webhook may be reached that way. Local requests (web console, adb, curl) are unaffected.
+app.use((req, res, next) => {
+  const viaTunnel = !!(
+    req.headers['cf-connecting-ip'] ||
+    req.headers['cf-ray'] ||
+    req.headers['x-forwarded-for'] ||
+    req.headers['ngrok-trace-id']
+  );
+  if (viaTunnel && !(req.path === '/api/webhook/whatsapp')) {
+    return res.status(404).send('Not found');
+  }
+  next();
+});
+
 // Middlewares
 app.use(cors({ origin: true, credentials: true }));
-app.use(express.json({ limit: '10mb' }));
+// Keep the raw body: Meta signs the exact bytes, not re-serialized JSON
+app.use(express.json({
+  limit: '10mb',
+  verify: (req: any, _res, buf) => { req.rawBody = buf; }
+}));
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {

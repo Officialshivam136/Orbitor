@@ -19,7 +19,7 @@ webhookRouter.get('/whatsapp', (req: Request, res: Response) => {
 // 2. Inbound WhatsApp Cloud API messages
 webhookRouter.post('/whatsapp', async (req: Request, res: Response) => {
   const signature = req.headers['x-hub-signature-256'] as string;
-  const rawBodyString = JSON.stringify(req.body);
+  const rawBodyString: string = (req as any).rawBody ? (req as any).rawBody.toString('utf8') : JSON.stringify(req.body);
 
   const result = await WhatsAppAdapter.handleWebhookPayload(req.body, rawBodyString, signature);
   res.status(result.status).send(result.body);
@@ -27,6 +27,10 @@ webhookRouter.post('/whatsapp', async (req: Request, res: Response) => {
 
 // 3. Webhook simulation endpoint for live dashboard / integration tests
 webhookRouter.post('/simulate', async (req: Request, res: Response) => {
+  // Simulation bypasses signature checks, so it only exists in sandbox mode
+  if (process.env.ORBIT_MODE === 'PRODUCTION_CLOUD') {
+    return res.status(404).send('Not found');
+  }
   const { from, text, messageId, duplicate } = req.body;
   const msgId = duplicate ? 'sim_dup_msg_001' : (messageId || `sim_msg_${Date.now()}`);
 

@@ -1091,16 +1091,11 @@ export class AgentOrchestrator {
         steps: [
           {
             step_number: 1,
-            tool_name: 'calendar_check_availability',
+            tool_name: 'calendar_list_events',
             description: "Retrieve today's Google Calendar agenda and open meeting windows",
             risk_level: 'LOW',
             requires_approval: false,
-            input_params: {
-              targetDate: today,
-              targetTime: '10:00',
-              durationMinutes: 30,
-              timezone: 'America/New_York'
-            }
+            input_params: { date: today }
           },
           {
             step_number: 2,
@@ -1350,10 +1345,23 @@ export class AgentOrchestrator {
       let text = `🌅 *Orbit Executive Morning Briefing*\n`;
       text += `📅 *${todayFormatted}* | Status: *All Connected Services Online*\n\n`;
 
+      const calStep = task.steps.find(s => s.tool_name === 'calendar_list_events');
       text += `🗓️ *Today's Schedule & Google Calendar:*\n`;
-      text += `• 10:00 AM — Q4 Financial Review & Audit\n`;
-      text += `• 03:00 PM — Project Review & Sync with Sarah Jenkins\n`;
-      text += `• ⚡ *Open Focus Windows:* 11:30 AM – 02:30 PM, 04:30 PM onwards\n\n`;
+      if (calStep?.result?.events) {
+        const evs = calStep.result.events as any[];
+        if (evs.length === 0) text += `• No meetings today 🎉\n`;
+        evs.forEach(e => {
+          text += e.allDay
+            ? `• All day — ${e.title}\n`
+            : `• ${e.start} – ${e.end} — ${e.title}${e.attendees ? ` (${e.attendees} attendees)` : ''}\n`;
+        });
+        const fw = (calStep.result.freeWindows || []) as any[];
+        if (fw.length) text += `• ⚡ *Open Focus Windows:* ${fw.map(w => `${w.start} – ${w.end}`).join(', ')}\n`;
+        if (!calStep.result.live) text += `• _(sandbox data — Google Calendar not connected)_\n`;
+      } else {
+        text += `• ⚠️ Could not read Google Calendar\n`;
+      }
+      text += `\n`;
 
       text += `⏰ *Active Reminders & Deadlines (${pendingReminders.length || 2}):*\n`;
       if (pendingReminders.length > 0) {

@@ -10,8 +10,18 @@ import { VoiceTranscriber } from '../tools/voice.js';
 import { DEFAULT_INSTALLED_APPS } from '../db/seed.js';
 
 export class WhatsAppAdapter {
-  private static VERIFY_TOKEN = process.env.WHATSAPP_VERIFY_TOKEN || 'orbit_pilot_verify_token_2026';
-  private static APP_SECRET = process.env.WHATSAPP_APP_SECRET || 'orbit_app_secret_demo';
+  // Read lazily so values from .env are always picked up
+  private static get VERIFY_TOKEN() { return process.env.WHATSAPP_VERIFY_TOKEN || 'orbit_pilot_verify_token_2026'; }
+  private static get APP_SECRET() { return process.env.WHATSAPP_APP_SECRET || 'orbit_app_secret_demo'; }
+  private static get IS_PRODUCTION() { return process.env.ORBIT_MODE === 'PRODUCTION_CLOUD'; }
+
+  /** Digits-only numbers from OWNER_WHATSAPP_NUMBER (comma-separated allowed) */
+  private static get ALLOWED_NUMBERS(): string[] {
+    return (process.env.OWNER_WHATSAPP_NUMBER || '')
+      .split(',')
+      .map(n => n.replace(/\D/g, ''))
+      .filter(Boolean);
+  }
 
   /**
    * Downloads binary audio buffer from Meta Graph API using permanent token
@@ -71,10 +81,13 @@ export class WhatsAppAdapter {
   /**
    * Dispatches outbound message or interactive buttons to Meta Cloud API
    */
-  static async sendWhatsAppMessage(toPhone: string, message: any) {
+  static async sendWhatsAppMessage(
+    toPhone: string,
+    message: any
+  ): Promise<{ sent: boolean; skipped?: boolean; error?: string }> {
     const token = process.env.WHATSAPP_ACCESS_TOKEN || process.env.WHATSAPP_CLOUD_API_TOKEN;
     const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-    if (!token || !phoneId) return; // In simulator mode, skip external Meta call
+    if (!token || !phoneId) return { sent: false, skipped: true }; // In simulator mode, skip external Meta call
 
     const normalizedTo = toPhone.replace(/^\+/, '');
     const url = `https://graph.facebook.com/v19.0/${phoneId}/messages`;
@@ -133,7 +146,7 @@ export class WhatsAppAdapter {
     }
 
     try {
-      await fetch(url, {
+      const res = await fetch(url, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
@@ -141,8 +154,17 @@ export class WhatsAppAdapter {
         },
         body: JSON.stringify(payload)
       });
-    } catch (err) {
+      if (!res.ok) {
+        // e.g. code 131047 = outside the 24-hour customer-service window, 190 = expired token
+        const body: any = await res.json().catch(() => ({}));
+        const error = `Meta API ${res.status}${body?.error?.code ? ` (code ${body.error.code})` : ''}: ${body?.error?.message || 'send failed'}`;
+        console.warn('WhatsApp send rejected:', error);
+        return { sent: false, error };
+      }
+      return { sent: true };
+    } catch (err: any) {
       console.warn('Failed to send outbound WhatsApp message via Cloud API:', err);
+      return { sent: false, error: String(err?.message || err) };
     }
   }
 
@@ -164,9 +186,11 @@ export class WhatsAppAdapter {
    * Validates X-Hub-Signature-256 HMAC header
    */
   static verifySignature(rawPayload: string, signatureHeader?: string): boolean {
-    if (!signatureHeader) return true; // Allow testing when signature header is omitted in test environments
-    const expected = 'sha256=' + crypto.createHmac('sha256', this.APP_SECRET).update(rawPayload).digest('hex');
-    return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signatureHeader));
+    // Fail closed in production; only sandbox/test runs may omit the header
+    if (!signatureHeader) return !this.IS_PRODUCTION;
+    const expected = Buffer.from('sha256=' + crypto.createHmac('sha256', this.APP_SECRET).update(rawPayload).digest('hex'));
+    const provided = Buffer.from(signatureHeader);
+    return expected.length === provided.length && crypto.timingSafeEqual(expected, provided);
   }
 
   /**
@@ -174,7 +198,7 @@ export class WhatsAppAdapter {
    */
   static async handleWebhookPayload(payload: any, rawBodyString: string, signature?: string) {
     // 1. Signature check
-    if (signature && !this.verifySignature(rawBodyString, signature)) {
+    if (!this.verifySignature(rawBodyString, signature)) {
       store.saveWebhookEvent({
         id: `wh_${uuidv4().substring(0, 8)}`,
         event_id: `sig_err_${Date.now()}`,
@@ -199,7 +223,19 @@ export class WhatsAppAdapter {
 
     const externalMessageId = message.id;
     const fromPhone = message.from; // e.g. "15550192834"
-    let messageText = message.text?.body || message.interactive?.button_reply?.title || message.interactive?.list_reply?.title || '';
+    // Owner allowlist: ignore everyone else. Production refuses all senders until an owner is configured.
+    const allowed = this.ALLOWED_NUMBERS;
+    const senderDigits = String(fromPhone || '').replace(/\D/g, '');
+    if ((allowed.length > 0 && !allowed.includes(senderDigits)) || (allowed.length === 0 && this.IS_PRODUCTION)) {
+      console.warn(`Ignored WhatsApp message from non-allowlisted sender ***${senderDigits.slice(-4)}`);
+      return { status: 200, body: 'IGNORED' };
+    }
+
+    // Button taps arrive with titles like "✅ Approve & Send"; map stable button ids to plain commands
+    const buttonId: string | undefined = message.interactive?.button_reply?.id;
+    let messageText = buttonId === 'btn_approve' ? 'approve'
+      : buttonId === 'btn_deny' ? 'deny'
+      : message.text?.body || message.interactive?.button_reply?.title || message.interactive?.list_reply?.title || '';
 
     // Handle incoming voice note from WhatsApp (PRD P2: Audio to text transcription via Multimodal LLM)
     if (message.type === 'audio' || message.type === 'voice') {

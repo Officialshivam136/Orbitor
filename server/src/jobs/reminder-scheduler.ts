@@ -3,6 +3,7 @@
 
 import { v4 as uuidv4 } from 'uuid';
 import { store } from '../db/store.js';
+import { WhatsAppAdapter } from '../channels/whatsapp-adapter.js';
 
 export class ReminderScheduler {
   private static timer: NodeJS.Timeout | null = null;
@@ -33,9 +34,10 @@ export class ReminderScheduler {
         if (!user || user.status === 'PAUSED') continue;
 
         const workspace = store.getWorkspaceByUserId(user.id);
-        const conv = Object.values(store.getTasksByUser(user.id))[0]?.conversation_id ||
-          Object.values(store.getMemories(user.id))[0]?.id ||
-          `conv_orbit_demo_01`;
+        // Prefer the user's WhatsApp chat; otherwise their most recently active conversation
+        const userConvs = store.getConversationsByUser(user.id);
+        const targetConv = userConvs.find(c => c.channel === 'whatsapp') || userConvs[0];
+        const conv = targetConv?.id || 'conv_orbit_demo_01';
 
         // Check quiet hours (FR-11)
         if (workspace?.settings.quiet_hours_enabled) {
@@ -54,7 +56,7 @@ export class ReminderScheduler {
         }
 
         // Deliver reminder notification
-        store.saveMessage({
+        const reminderMessage = store.saveMessage({
           id: `msg_rem_del_${uuidv4().substring(0, 8)}`,
           conversation_id: conv,
           direction: 'OUTBOUND',
@@ -62,6 +64,13 @@ export class ReminderScheduler {
           content: `⏰ *Scheduled Reminder:* "${reminder.text}"\n\n_Reply "Snooze 1h" or "Done"_`,
           timestamp: new Date().toISOString()
         });
+
+        // Push to the real WhatsApp chat. Meta only allows free-form messages within 24h of the
+        // user's last message, so a failure is recorded rather than retried every tick.
+        let delivery: { sent: boolean; skipped?: boolean; error?: string } = { sent: false, skipped: true };
+        if (targetConv?.channel === 'whatsapp') {
+          delivery = await WhatsAppAdapter.sendWhatsAppMessage(targetConv.external_thread_id, reminderMessage);
+        }
 
         reminder.status = 'DELIVERED';
         reminder.delivered_at = new Date().toISOString();
@@ -71,9 +80,11 @@ export class ReminderScheduler {
           id: `aud_${uuidv4().substring(0, 8)}`,
           user_id: user.id,
           actor: 'SYSTEM',
-          action: 'REMINDER_DELIVERED',
-          status: 'SUCCESS',
-          payload_summary: `Delivered reminder "${reminder.text}" to ${user.phone_masked}`,
+          action: delivery.error ? 'REMINDER_WHATSAPP_FAILED' : 'REMINDER_DELIVERED',
+          status: delivery.error ? 'WARNING' : 'SUCCESS',
+          payload_summary: delivery.error
+            ? `Reminder "${reminder.text}" saved to chat but WhatsApp delivery failed: ${delivery.error}`
+            : `Delivered reminder "${reminder.text}" to ${user.phone_masked}${delivery.sent ? ' via WhatsApp' : ''}`,
           timestamp: new Date().toISOString()
         });
       }

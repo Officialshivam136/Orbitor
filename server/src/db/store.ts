@@ -174,6 +174,13 @@ class Store {
     );
   }
 
+  /** Newest first, so callers can pick the user's most recently active chat */
+  getConversationsByUser(userId: string): Conversation[] {
+    return Object.values(this.data.conversations)
+      .filter(c => c.user_id === userId)
+      .sort((a, b) => new Date(b.last_interaction_at).getTime() - new Date(a.last_interaction_at).getTime());
+  }
+
   saveConversation(conv: Conversation): Conversation {
     this.data.conversations[conv.id] = conv;
     this.save();

@@ -44,14 +44,21 @@ apiRouter.post('/settings', (req: Request, res: Response) => {
 
 // --- 0. Google Workspace OAuth Flow ---
 apiRouter.get('/auth/google/url', (req: Request, res: Response) => {
-  const url = GoogleOAuthManager.getAuthUrl();
+  const url = GoogleOAuthManager.getAuthUrl(DEMO_USER_ID);
   res.json({ success: true, url });
 });
 
 apiRouter.get('/auth/google/callback', async (req: Request, res: Response) => {
-  const code = req.query.code as string;
-  const result = await GoogleOAuthManager.handleCallback(code || 'mock_auth_code', DEMO_USER_ID);
-  res.redirect('/?oauth=success');
+  const isProd = process.env.ORBIT_MODE === 'PRODUCTION_CLOUD';
+  const code = req.query.code as string | undefined;
+  const userId = GoogleOAuthManager.consumeState(req.query.state as string | undefined);
+
+  if (req.query.error) return res.redirect('/?oauth=denied');
+  // In production require a valid state (CSRF) and a real code; sandbox keeps the demo flow.
+  if (isProd && (!userId || !code)) return res.redirect('/?oauth=invalid');
+
+  const result = await GoogleOAuthManager.handleCallback(code || 'mock_auth_code', userId || DEMO_USER_ID);
+  res.redirect(result.success ? '/?oauth=success' : '/?oauth=failed');
 });
 
 // --- Audio Note Upload & Transcription (PRD Section 4 P2) ---
@@ -240,7 +247,8 @@ apiRouter.post('/user/export', (req: Request, res: Response) => {
   res.json({ success: true, data: exportData });
 });
 
-apiRouter.post('/user/delete', (req: Request, res: Response) => {
+apiRouter.post('/user/delete', async (req: Request, res: Response) => {
+  await GoogleOAuthManager.disconnect(DEMO_USER_ID); // revoke Google access + wipe tokens first
   store.addAuditEvent({
     id: `aud_${uuidv4().substring(0, 8)}`,
     user_id: DEMO_USER_ID,
@@ -261,11 +269,14 @@ apiRouter.get('/integrations', (req: Request, res: Response) => {
   res.json({ success: true, integrations });
 });
 
-apiRouter.post('/integrations/toggle', (req: Request, res: Response) => {
+apiRouter.post('/integrations/toggle', async (req: Request, res: Response) => {
   const { provider, connected } = req.body;
   const integration = store.getIntegration(DEMO_USER_ID, provider);
 
   if (integration) {
+    if (!connected && provider === 'google_workspace') {
+      await GoogleOAuthManager.disconnect(DEMO_USER_ID); // revoke at Google + delete stored tokens
+    }
     integration.status = connected ? 'CONNECTED' : 'DISCONNECTED';
     store.saveIntegration(integration);
 
