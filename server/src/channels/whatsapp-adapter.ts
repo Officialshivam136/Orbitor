@@ -27,7 +27,7 @@ export class WhatsAppAdapter {
    * Downloads binary audio buffer from Meta Graph API using permanent token
    */
   private static async downloadWhatsAppMedia(mediaId?: string): Promise<Buffer> {
-    const token = process.env.WHATSAPP_ACCESS_TOKEN || process.env.WHATSAPP_CLOUD_API_TOKEN;
+    const token = this.IS_PRODUCTION ? (process.env.WHATSAPP_ACCESS_TOKEN || process.env.WHATSAPP_CLOUD_API_TOKEN) : undefined; // dummy keys never reach Meta in sandbox
     if (token && mediaId) {
       try {
         const metaRes = await fetch(`https://graph.facebook.com/v19.0/${mediaId}`, {
@@ -56,7 +56,7 @@ export class WhatsAppAdapter {
    * Immediately marks incoming message as read (blue ticks) within 200ms
    */
   private static async markMessageAsRead(messageId?: string) {
-    const token = process.env.WHATSAPP_ACCESS_TOKEN || process.env.WHATSAPP_CLOUD_API_TOKEN;
+    const token = this.IS_PRODUCTION ? (process.env.WHATSAPP_ACCESS_TOKEN || process.env.WHATSAPP_CLOUD_API_TOKEN) : undefined; // dummy keys never reach Meta in sandbox
     const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
     if (token && phoneId && messageId) {
       try {
@@ -85,7 +85,7 @@ export class WhatsAppAdapter {
     toPhone: string,
     message: any
   ): Promise<{ sent: boolean; skipped?: boolean; error?: string }> {
-    const token = process.env.WHATSAPP_ACCESS_TOKEN || process.env.WHATSAPP_CLOUD_API_TOKEN;
+    const token = this.IS_PRODUCTION ? (process.env.WHATSAPP_ACCESS_TOKEN || process.env.WHATSAPP_CLOUD_API_TOKEN) : undefined; // dummy keys never reach Meta in sandbox
     const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
     if (!token || !phoneId) return { sent: false, skipped: true }; // In simulator mode, skip external Meta call
 

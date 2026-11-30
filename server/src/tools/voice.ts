@@ -29,7 +29,7 @@ export class VoiceTranscriber {
     mimeType: string = 'audio/webm',
     hintText?: string
   ): Promise<AudioTranscriptionResult> {
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = process.env.ORBIT_MODE === 'PRODUCTION_CLOUD' ? process.env.GEMINI_API_KEY : undefined; // sandbox ignores dummy keys
 
     if (apiKey) {
       try {

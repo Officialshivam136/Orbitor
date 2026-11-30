@@ -24,7 +24,7 @@ export class ModelGateway {
     responseFormatJson?: boolean;
   }): Promise<LLMResponse> {
     const startTime = Date.now();
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = process.env.ORBIT_MODE === 'PRODUCTION_CLOUD' ? process.env.GEMINI_API_KEY : undefined; // sandbox ignores dummy keys
 
     // If live Gemini API key is configured, call Gemini API
     if (apiKey) {
